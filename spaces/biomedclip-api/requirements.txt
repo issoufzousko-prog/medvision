@@ -1,0 +1,7 @@
+gradio
+torch
+open_clip_torch
+pillow
+numpy
+huggingface_hub<1.0.0
+transformers
