@@ -8,6 +8,8 @@ import express from "express";
 import cors from "cors";
 import multer from "multer";
 import sharp from "sharp";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { classifyWithBiomedCLIP } from "./services/biomedclip.js";
 import { interpretWithGemini } from "./services/gemini.js";
@@ -25,6 +27,8 @@ import { decryptPayloadMiddleware } from "./middlewares/decryption.js";
 import { quotaService } from "./services/quota.js";
 import { getDecryptedManifesto } from "./services/aboutManifesto.js";
 
+import dotenv from "dotenv";
+
 // ── Coffre-Fort Cryptographique ───────────────────────────────────────────────
 // Initialisation du coffre-fort — déchiffre vault.enc avec l'empreinte machine.
 // Si vault.enc n'existe pas, tente de lire .env en mode dégradé (rétrocompatibilité).
@@ -36,14 +40,13 @@ try {
     console.warn("[Vault] [Attention] vault.enc introuvable — tentative de lecture .env (mode dégradé)");
     console.warn("[Vault]    -> Exécutez 'node vault-cli.js encrypt' pour sécuriser vos clés");
     
-    // Dynamically load dotenv only as fallback
-    await import("dotenv/config");
+    dotenv.config();
   }
 } catch (err) {
   console.warn(`[Attention] Échec d'initialisation du coffre-fort: ${err.message}`);
   console.warn("   -> Basculement sur .env en mode dégradé...");
   try {
-    await import("dotenv/config");
+    dotenv.config();
     console.warn("[Vault] [Succes] .env chargé avec succès (mode dégradé)");
   } catch (envErr) {
     console.error("[Erreur] Impossible de charger .env non plus:", envErr.message);
@@ -791,6 +794,21 @@ app.get(vault.getSecret("ROUTE_ABOUT") || "/api/about", decryptPayloadMiddleware
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
+});
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const clientDistPath = path.join(__dirname, "..", "client", "dist");
+
+// Serve client static files
+app.use(express.static(clientDistPath));
+
+// Fallback to index.html for SPA routing, ignoring API calls
+app.get("*", (req, res, next) => {
+  if (req.path.startsWith("/api/")) {
+    return next();
+  }
+  res.sendFile(path.join(clientDistPath, "index.html"));
 });
 
 // ── Error Handler ─────────────────────────────────────────────────────────────
