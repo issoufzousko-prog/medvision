@@ -3,6 +3,8 @@
  * Calls the BiomedCLIP HuggingFace Space via direct HTTP queue endpoints.
  */
 
+import { vault } from "./vault.js";
+
 const MAX_RETRIES = 3;
 const RETRY_DELAY = 5000; // 5 seconds
 
@@ -43,6 +45,7 @@ export async function classifyWithBiomedCLIP(imageBuffer, labels, spaceId, hfTok
   // Resolve host once
   const host = await getSpaceHost(spaceId, hfToken);
   const apiPrefix = `${host}/gradio_api`;
+  const classifyPath = vault.getSecret("BIOMEDCLIP_CLASSIFY_ENDPOINT") || "/call/classify";
 
   for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
     try {
@@ -52,7 +55,8 @@ export async function classifyWithBiomedCLIP(imageBuffer, labels, spaceId, hfTok
       const base64Image = `data:image/png;base64,${imageBuffer.toString("base64")}`;
 
       // Step 1: Join the Gradio queue
-      const joinRes = await fetch(`${apiPrefix}/call/classify`, {
+      console.log("[BiomedCLIP] Step 1: Sending request to join queue...");
+      const joinRes = await fetch(`${apiPrefix}${classifyPath}`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -72,12 +76,14 @@ export async function classifyWithBiomedCLIP(imageBuffer, labels, spaceId, hfTok
 
       const joinJson = await joinRes.json();
       const eventId = joinJson.event_id;
+      console.log("[BiomedCLIP] Queue joined. eventId:", eventId);
       if (!eventId) {
         throw new Error(`Queue join did not return event_id: ${JSON.stringify(joinJson)}`);
       }
 
       // Step 2: Stream results using GET
-      const eventRes = await fetch(`${apiPrefix}/call/classify/${eventId}`, {
+      console.log("[BiomedCLIP] Step 2: Fetching event stream...");
+      const eventRes = await fetch(`${apiPrefix}${classifyPath}/${eventId}`, {
         headers: hfToken ? { "Authorization": `Bearer ${hfToken}` } : {}
       });
 
@@ -85,30 +91,49 @@ export async function classifyWithBiomedCLIP(imageBuffer, labels, spaceId, hfTok
         throw new Error(`Event stream failed with status ${eventRes.status}: ${await eventRes.text()}`);
       }
 
+      console.log("[BiomedCLIP] Stream received. Creating reader...");
       const reader = eventRes.body.getReader();
       const decoder = new TextDecoder();
       let done = false;
       let fullOutput = "";
+      let rawData = null;
+      console.log("[BiomedCLIP] Entering SSE event stream read loop...");
       while (!done) {
         const { value, done: doneReading } = await reader.read();
         done = doneReading;
         if (value) {
-          fullOutput += decoder.decode(value, { stream: !done });
-        }
-      }
+          const chunk = decoder.decode(value, { stream: !done });
+          fullOutput += chunk;
 
-      // Parse the results from the SSE chunks
-      const lines = fullOutput.split("\n");
-      let rawData = null;
-      for (const line of lines) {
-        if (line.startsWith("data: ")) {
-          try {
-            const parsed = JSON.parse(line.substring(6));
-            if (parsed && (Array.isArray(parsed) || typeof parsed === "object")) {
-              rawData = parsed;
+          // Parse SSE chunks dynamically as they arrive
+          const lines = fullOutput.split("\n");
+          let hasComplete = false;
+          let hasError = false;
+
+          for (const line of lines) {
+            if (line.startsWith("event: complete")) {
+              hasComplete = true;
+            } else if (line.startsWith("event: error")) {
+              hasError = true;
+            } else if (line.startsWith("data: ")) {
+              try {
+                const parsed = JSON.parse(line.substring(6));
+                if (parsed && (Array.isArray(parsed) || typeof parsed === "object")) {
+                  rawData = parsed;
+                }
+              } catch (e) {
+                // Ignore intermediate non-JSON or heartbeat chunks
+              }
             }
-          } catch (e) {
-            // Ignore intermediate non-JSON or heartbeat chunks
+          }
+
+          if (hasComplete && rawData) {
+            await reader.cancel();
+            break;
+          }
+          if (hasError) {
+            await reader.cancel();
+            throw new Error(rawData?.message || "Gradio pipeline returned an error event");
           }
         }
       }

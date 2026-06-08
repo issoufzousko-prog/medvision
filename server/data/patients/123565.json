@@ -1,0 +1,14 @@
+[
+  {
+    "id": "mv_mq4lgevf_9nat5z",
+    "timestamp": "2026-06-08T02:30:53.260Z",
+    "modality": "MR",
+    "top_prediction": "abnormal",
+    "confidence": 0.9992524981498718,
+    "interpretation": "",
+    "scores": {
+      "normal": 0.0007474999292753637,
+      "abnormal": 0.9992524981498718
+    }
+  }
+]

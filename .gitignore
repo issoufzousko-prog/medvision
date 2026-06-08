@@ -1,6 +1,26 @@
+# Dependencies
 node_modules/
-dist/
+
+# Secrets — NEVER commit these
 .env
-*.log
+.env.local
+.env.production
+vault.enc
+server/vault.enc
+server/.env
+**/vault.enc
+**/.*env
+*.key
+*.pem
+
+# OS files
 .DS_Store
 Thumbs.db
+
+# Build artifacts
+dist/
+build/
+
+# IDE
+.vscode/
+.idea/

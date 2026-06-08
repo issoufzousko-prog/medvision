@@ -16,15 +16,18 @@ class AnalysisCache {
 
   /**
    * Compute SHA256 hash of an image buffer.
-   * Includes labels and optional profile view in the key so different configurations produce different cache entries.
+   * Includes labels, optional profile view, and clinical context in the key.
    */
-  computeKey(imageBuffer, labels, profileBuffer = null) {
+  computeKey(imageBuffer, labels, profileBuffer = null, clinicalContext = null) {
     const hash = createHash("sha256");
     hash.update(imageBuffer);
     if (profileBuffer) {
       hash.update(profileBuffer);
     }
     hash.update(JSON.stringify(labels));
+    if (clinicalContext) {
+      hash.update(JSON.stringify(clinicalContext));
+    }
     return hash.digest("hex");
   }
 
@@ -32,8 +35,8 @@ class AnalysisCache {
    * Get cached result if available.
    * @returns {object|null}
    */
-  get(imageBuffer, labels, profileBuffer = null) {
-    const key = this.computeKey(imageBuffer, labels, profileBuffer);
+  get(imageBuffer, labels, profileBuffer = null, clinicalContext = null) {
+    const key = this.computeKey(imageBuffer, labels, profileBuffer, clinicalContext);
     const entry = this.store.get(key);
     if (entry) {
       this.hits++;
@@ -47,8 +50,8 @@ class AnalysisCache {
   /**
    * Store analysis result in cache.
    */
-  set(imageBuffer, labels, result, profileBuffer = null) {
-    const key = this.computeKey(imageBuffer, labels, profileBuffer);
+  set(imageBuffer, labels, result, profileBuffer = null, clinicalContext = null) {
+    const key = this.computeKey(imageBuffer, labels, profileBuffer, clinicalContext);
     this.store.set(key, { result, timestamp: Date.now() });
     console.log(`[Cache] STORED — key=${key.slice(0, 12)}… (${this.store.size} entries)`);
   }

@@ -3,6 +3,9 @@
    Carbon Design System (g100 dark theme) + custom medical design tokens
    ═══════════════════════════════════════════════════════════════════════════ */
 
+@use '@carbon/react/scss/config' with (
+  $css--font-face: false
+);
 @use '@carbon/react/scss/themes';
 @use '@carbon/react/scss/theme' with (
   $theme: themes.$g100
@@ -707,5 +710,590 @@ body {
   color: #e0e0e0;
   font-weight: 500;
   word-break: break-all;
+}
+
+/* ── UX Redesign: Grid, Accordion & Maximize Styles ───────────────────────── */
+
+.mv-image-grid {
+  display: grid;
+  gap: 1.5rem;
+  width: 100%;
+  margin-bottom: 1.5rem;
+
+  &--single {
+    grid-template-columns: 1fr;
+  }
+
+  &--dual {
+    grid-template-columns: 1fr 1fr;
+
+    @media (max-width: 768px) {
+      grid-template-columns: 1fr;
+    }
+  }
+}
+
+.mv-image-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+  background: #000;
+  border-radius: 8px;
+  border: 1px solid var(--mv-glass-border);
+  padding: 1.25rem;
+  transition: border-color var(--mv-transition-smooth), box-shadow var(--mv-transition-smooth);
+
+  &:hover {
+    border-color: rgba(255, 255, 255, 0.15);
+    box-shadow: var(--mv-glass-shadow);
+  }
+}
+
+.mv-image-title {
+  font-size: 0.75rem;
+  color: #a8a8a8;
+  margin-bottom: 10px;
+  font-weight: bold;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  width: 100%;
+  padding-bottom: 6px;
+  text-align: center;
+}
+
+.mv-image-wrapper {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  width: 100%;
+  min-height: 350px;
+  position: relative;
+}
+
+.mv-image-maximize-btn {
+  position: absolute !important;
+  top: 8px;
+  right: 8px;
+  background: rgba(0, 0, 0, 0.6) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  border-radius: 4px;
+  color: white !important;
+  z-index: 10;
+  transition: all var(--mv-transition-fast) !important;
+
+  &:hover {
+    background: var(--mv-accent-blue) !important;
+    border-color: var(--mv-accent-blue) !important;
+    transform: scale(1.05);
+  }
+}
+
+.mv-maximize-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background: rgba(10, 10, 10, 0.96);
+  z-index: 10000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(12px);
+  animation: fadeIn 200ms ease-out forwards;
+  padding: 2rem;
+
+  &__close {
+    position: absolute;
+    top: 1.5rem;
+    right: 1.5rem;
+    z-index: 10001;
+
+    button {
+      background: rgba(255, 255, 255, 0.1) !important;
+      border: 1px solid rgba(255, 255, 255, 0.15) !important;
+      color: #fff !important;
+      border-radius: 4px;
+
+      &:hover {
+        background: var(--mv-accent-red) !important;
+        border-color: var(--mv-accent-red) !important;
+      }
+    }
+  }
+
+  &__content {
+    position: relative;
+    max-width: 90%;
+    max-height: 80vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      border-radius: 4px;
+      box-shadow: 0 16px 64px rgba(0, 0, 0, 0.6);
+    }
+  }
+
+  &__title {
+    margin-top: 1.5rem;
+    font-size: 1.125rem;
+    color: #f4f4f4;
+    font-weight: 500;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+}
+
+.mv-accordion-header-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+  align-items: center;
+  width: 100%;
+  padding-right: 1.5rem;
+
+  &__item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.8125rem;
+    color: #c6c6c6;
+
+    strong {
+      color: var(--mv-accent-blue);
+      font-weight: 600;
+    }
+  }
+}
+
+/* ── Accessibility & Material Design 3 Micro-interactions ───────────────── */
+
+button:focus,
+a:focus,
+input:focus,
+.cds--file-browse-btn:focus,
+.cds--accordion__heading:focus {
+  outline: 2px solid var(--mv-accent-blue) !important;
+  outline-offset: 2px !important;
+  box-shadow: none !important;
+}
+
+.cds--btn--primary,
+.cds--btn--secondary {
+  transition: transform 150ms cubic-bezier(0.2, 0, 0, 1), background-color 150ms ease !important;
+
+  &:hover {
+    transform: translateY(-1px);
+  }
+
+  &:active {
+    transform: translateY(1px) scale(0.98);
+  }
+}
+
+.mv-preset-chip {
+  transition: all 150ms cubic-bezier(0.2, 0, 0, 1) !important;
+
+  &:active {
+    transform: scale(0.96);
+  }
+}
+
+.cds--accordion__heading {
+  transition: background-color var(--mv-transition-fast);
+  &:hover {
+    background-color: rgba(255, 255, 255, 0.02) !important;
+  }
+}
+
+/* ── M3 Shape Morphing Loader ───────────────────────────────────────────── */
+
+@keyframes shape-morph {
+  0% {
+    border-radius: 42% 58% 70% 30% / 45% 45% 55% 55%;
+    transform: rotate(0deg) scale(1);
+  }
+  33% {
+    border-radius: 70% 30% 52% 48% / 60% 40% 60% 40%;
+    transform: rotate(120deg) scale(1.05);
+  }
+  66% {
+    border-radius: 30% 70% 38% 62% / 40% 60% 40% 60%;
+    transform: rotate(240deg) scale(0.95);
+  }
+  100% {
+    border-radius: 42% 58% 70% 30% / 45% 45% 55% 55%;
+    transform: rotate(360deg) scale(1);
+  }
+}
+
+.mv-shape-morph-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-bottom: 2rem;
+  margin-top: 1rem;
+}
+
+.mv-shape-morph-loader {
+  width: 72px;
+  height: 72px;
+  background: var(--mv-gradient-primary);
+  animation: shape-morph 5s ease-in-out infinite;
+  box-shadow: 0 8px 32px rgba(15, 98, 254, 0.35), 0 0 24px rgba(165, 110, 255, 0.2);
+  filter: blur(0.3px);
+  position: relative;
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: -4px;
+    left: -4px;
+    right: -4px;
+    bottom: -4px;
+    border: 2px dashed rgba(255, 255, 255, 0.2);
+    border-radius: inherit;
+    animation: shape-morph 5s ease-in-out infinite reverse;
+  }
+}
+
+/* ── DWV Layer Container & Canvas Styling ── */
+.layerContainer {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.layerContainer canvas {
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain !important;
+}
+
+/* ── Timeline & Patient History ────────────────────────────────────────── */
+.mv-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  margin-top: 1rem;
+}
+
+.mv-timeline-item {
+  display: flex;
+  gap: 1.25rem;
+  position: relative;
+  
+  &--current {
+    .mv-timeline-content {
+      border-color: rgba(69, 137, 255, 0.4);
+      background: rgba(69, 137, 255, 0.03);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+    }
+    .mv-timeline-dot {
+      background: var(--mv-accent-blue);
+      box-shadow: 0 0 0 4px rgba(69, 137, 255, 0.25);
+      transform: scale(1.2);
+    }
+  }
+}
+
+.mv-timeline-marker {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+  width: 16px;
+  position: relative;
+  margin-top: 6px;
+}
+
+.mv-timeline-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.3);
+  transition: all var(--mv-transition-smooth);
+}
+
+.mv-timeline-line {
+  width: 2px;
+  background: rgba(255, 255, 255, 0.1);
+  position: absolute;
+  top: 16px;
+  bottom: -24px;
+}
+
+.mv-timeline-content {
+  flex: 1;
+  background: rgba(255, 255, 255, 0.015);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 8px;
+  padding: 1rem;
+  transition: all var(--mv-transition-smooth);
+}
+
+.mv-timeline-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+
+.mv-timeline-date {
+  font-size: 0.8125rem;
+  color: #c6c6c6;
+  font-weight: 500;
+}
+
+.mv-timeline-modality {
+  font-size: 0.75rem;
+  color: #8d8d8d;
+  background: rgba(255, 255, 255, 0.04);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-weight: 500;
+  text-transform: uppercase;
+}
+
+.mv-timeline-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mv-timeline-prediction {
+  font-size: 0.875rem;
+  color: #e0e0e0;
+  
+  strong {
+    color: var(--mv-accent-blue);
+    font-weight: 600;
+  }
+}
+
+.mv-timeline-confidence {
+  font-size: 0.75rem;
+  color: #8d8d8d;
+}
+
+.mv-timeline-interpretation {
+  font-size: 0.8125rem;
+  color: #8d8d8d;
+  line-height: 1.4;
+  font-style: italic;
+}
+
+.mv-timeline-deltas {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.06);
+}
+
+.mv-deltas-title {
+  font-size: 0.75rem;
+  color: #8d8d8d;
+  font-weight: 600;
+  margin-bottom: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.mv-deltas-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  
+  @media (max-width: 600px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.mv-delta-badge {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: rgba(255, 255, 255, 0.015);
+  border: 1px solid rgba(255, 255, 255, 0.03);
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 0.775rem;
+  transition: all var(--mv-transition-fast);
+
+  .mv-delta-label {
+    color: #e0e0e0;
+    font-weight: 500;
+  }
+  
+  .mv-delta-values {
+    display: flex;
+    align-items: center;
+    font-family: 'IBM Plex Mono', monospace;
+    font-weight: 600;
+  }
+
+  &--improvement {
+    background: rgba(66, 190, 101, 0.03);
+    border-color: rgba(66, 190, 101, 0.12);
+    
+    .mv-delta-values {
+      color: var(--mv-accent-green);
+    }
+  }
+  
+  &--worsening {
+    background: rgba(250, 77, 86, 0.03);
+    border-color: rgba(250, 77, 86, 0.12);
+    
+    .mv-delta-values {
+      color: var(--mv-accent-red);
+    }
+  }
+  
+  &--neutral {
+    background: rgba(255, 255, 255, 0.02);
+    
+    .mv-delta-values {
+      color: #8d8d8d;
+    }
+  }
+}
+
+/* ── DWV (DICOM Web Viewer) Layer Styles ───────────────────────────────── */
+/* DWV v0.36 creates layerGroup > viewLayer > canvas hierarchy dynamically.
+   These styles ensure the layers fill the container properly. */
+.layerGroup {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+/* Ensure canvas fills the view layer */
+.viewLayer canvas,
+.drawLayer .konvajs-content canvas {
+  display: block;
+}
+
+/* DWV orientation markers */
+.orientation-label {
+  position: absolute;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 12px;
+  font-family: 'IBM Plex Mono', monospace;
+  text-shadow: 1px 1px 2px #000;
+  pointer-events: none;
+  z-index: 3;
+}
+
+/* ── Quota Blocker Overlay ────────────────────────────────────────────────── */
+.mv-quota-blocker-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(10, 10, 10, 0.85);
+  backdrop-filter: blur(20px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 11000;
+  animation: fadeIn 300ms ease-out forwards;
+  padding: 2rem;
+}
+
+.mv-quota-blocker-card {
+  background: rgba(30, 30, 30, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
+  padding: 3rem 2rem;
+  max-width: 500px;
+  width: 100%;
+  text-align: center;
+  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.6), inset 0 1px 1px rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(10px);
+  animation: slideUp 400ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.mv-quota-blocker-icon-container {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  background: rgba(250, 77, 86, 0.1);
+  border: 1px solid rgba(250, 77, 86, 0.2);
+  margin-bottom: 2rem;
+  color: var(--mv-accent-red);
+
+  svg {
+    width: 40px;
+    height: 40px;
+    fill: currentColor;
+  }
+}
+
+.mv-quota-blocker-title {
+  font-size: 1.5rem;
+  font-weight: 300;
+  color: #f4f4f4;
+  margin-bottom: 1rem;
+}
+
+.mv-quota-blocker-text {
+  font-size: 0.9375rem;
+  color: #c6c6c6;
+  line-height: 1.6;
+  margin-bottom: 2rem;
+}
+
+.mv-quota-blocker-timer {
+  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 8px;
+  padding: 1.25rem;
+  margin-bottom: 1.5rem;
+}
+
+.mv-quota-blocker-timer-label {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #8d8d8d;
+  margin-bottom: 0.5rem;
+}
+
+.mv-quota-blocker-timer-value {
+  font-size: 2.25rem;
+  font-family: 'IBM Plex Mono', monospace;
+  font-weight: 300;
+  color: var(--mv-accent-blue);
+  letter-spacing: -0.02em;
+}
+
+.mv-quota-blocker-footer {
+  font-size: 0.8125rem;
+  color: #8d8d8d;
+  line-height: 1.4;
 }
 

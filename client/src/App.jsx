@@ -13,14 +13,36 @@ import {
   HeaderGlobalBar,
   HeaderGlobalAction,
   Content,
+  Modal,
+  Loading,
 } from "@carbon/react";
 import { Activity, Information, Microscope } from "@carbon/icons-react";
 
 import AnalyzePage from "./pages/AnalyzePage";
-import { checkHealth } from "./services/api";
+import { checkHealth, getAboutManifesto } from "./services/api";
+import Markdown from "react-markdown";
 
 function App() {
   const [health, setHealth] = useState(null);
+  const [aboutOpen, setAboutOpen] = useState(false);
+  const [aboutText, setAboutText] = useState("");
+  const [loadingAbout, setLoadingAbout] = useState(false);
+
+  const handleOpenAbout = async () => {
+    setAboutOpen(true);
+    if (!aboutText) {
+      setLoadingAbout(true);
+      try {
+        const res = await getAboutManifesto();
+        setAboutText(res.text);
+      } catch (err) {
+        console.warn("Failed to fetch About text:", err);
+        setAboutText("Impossible de charger les informations à propos de MedVision.");
+      } finally {
+        setLoadingAbout(false);
+      }
+    }
+  };
 
   useEffect(() => {
     // Check backend health on mount
@@ -50,15 +72,25 @@ function App() {
           </HeaderName>
 
           <HeaderNavigation aria-label="Navigation">
-            <HeaderMenuItem href="#" isCurrentPage>
+            <HeaderMenuItem href="#" isActive>
               Analyse
             </HeaderMenuItem>
           </HeaderNavigation>
 
           <HeaderGlobalBar>
-            <HeaderGlobalAction
-              aria-label="Statut des services"
-              tooltipAlignment="end"
+            <div
+              className="mv-header-status-indicator"
+              title={
+                health?.status === "ok"
+                  ? "Tous les services sont opérationnels"
+                  : "Certains services sont hors ligne ou en cours d'initialisation"
+              }
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                padding: "0 16px",
+              }}
             >
               <Activity
                 size={20}
@@ -69,10 +101,11 @@ function App() {
                       : "var(--mv-confidence-low)",
                 }}
               />
-            </HeaderGlobalAction>
+            </div>
             <HeaderGlobalAction
               aria-label="À propos"
               tooltipAlignment="end"
+              onClick={handleOpenAbout}
             >
               <Information size={20} />
             </HeaderGlobalAction>
@@ -83,6 +116,26 @@ function App() {
           <AnalyzePage health={health} />
         </Content>
       </div>
+
+      <Modal
+        open={aboutOpen}
+        onRequestClose={() => setAboutOpen(false)}
+        modalHeading="À propos de MedVision"
+        passiveModal
+        size="lg"
+      >
+        <div style={{ padding: "0 1rem", color: "#c6c6c6", lineHeight: "1.6", position: "relative", minHeight: "150px" }}>
+          {loadingAbout ? (
+            <div style={{ display: "flex", justifyContent: "center", alignItems: "center", minHeight: "150px" }}>
+              <Loading withOverlay={false} description="Chargement du manifeste chiffré..." />
+            </div>
+          ) : (
+            <div className="mv-interpretation">
+              <Markdown>{aboutText}</Markdown>
+            </div>
+          )}
+        </div>
+      </Modal>
     </Theme>
   );
 }

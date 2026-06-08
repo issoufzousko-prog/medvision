@@ -12,6 +12,8 @@
     "@carbon/icons-react": "^11.50.0",
     "@carbon/react": "^1.71.0",
     "@carbon/styles": "^1.71.0",
+    "daikon": "^1.2.46",
+    "dwv": "^0.36.3",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-markdown": "^9.0.1"
