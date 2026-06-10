@@ -1,8 +1,9 @@
-# 🏥 MedVision — Plateforme d'Imagerie Médicale IA
+# MedVision — Plateforme d'Imagerie Médicale IA
 
 Plateforme d'analyse d'images médicales combinant **BiomedCLIP** (classification zero-shot) et **Gemini** (interprétation textuelle). Aucun modèle IA en local — tout le calcul est déporté sur HuggingFace et Google AI Studio.
 
-> ⚠️ **Usage recherche uniquement.** Ce logiciel n'est PAS un dispositif médical validé.
+> [!WARNING]
+> **Usage recherche uniquement.** Ce logiciel n'est PAS un dispositif médical validé.
 
 ## Architecture
 
