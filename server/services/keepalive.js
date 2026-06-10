@@ -69,7 +69,54 @@ class KeepaliveBot {
     if (!entry) return;
 
     try {
-      const host = await this._getSpaceHost(spaceId, entry.hfToken);
+      // Query Space metadata from HuggingFace API
+      const metaRes = await fetch(`https://huggingface.co/api/spaces/${spaceId}`, {
+        headers: entry.hfToken ? { Authorization: `Bearer ${entry.hfToken}` } : {}
+      });
+
+      let stage = "UNKNOWN";
+      let host = null;
+
+      if (metaRes.ok) {
+        const meta = await metaRes.json();
+        stage = meta.runtime?.stage || "UNKNOWN";
+        host = meta.host;
+      }
+
+      // Fallback host if not returned by API
+      if (!host) {
+        host = await this._getSpaceHost(spaceId, entry.hfToken);
+      }
+
+      console.log(`[Keepalive] Status de l'espace ${entry.name} (${spaceId}): ${stage}`);
+
+      // Wake up the space if it is asleep, paused, stopped or crashed
+      const stagesToWake = ["SLEEPING", "PAUSED", "STOPPED", "CRASHED", "ERROR"];
+      if (stagesToWake.includes(stage.toUpperCase())) {
+        console.log(`[Keepalive] L'espace ${entry.name} n'est pas actif (status: ${stage}). Envoi d'une requete de reveil...`);
+        const restartRes = await fetch(`https://huggingface.co/api/spaces/${spaceId}/restart`, {
+          method: "POST",
+          headers: entry.hfToken ? { Authorization: `Bearer ${entry.hfToken}` } : {}
+        });
+
+        if (restartRes.ok) {
+          console.log(`[Keepalive] Requete de reveil (restart) envoyee avec succes.`);
+          entry.status = "waking_up";
+          entry.lastPing = Date.now();
+          return;
+        } else {
+          console.error(`[Keepalive] Echec de la requete de reveil: ${restartRes.status} ${restartRes.statusText}`);
+        }
+      }
+
+      // If the space is currently building or configuring, wait for it
+      if (stage === "BUILDING" || stage === "RUNNING_BUILDING" || stage === "CONFIGURING") {
+        console.log(`[Keepalive] L'espace ${entry.name} est en cours de demarrage (status: ${stage}). En attente...`);
+        entry.status = "waking_up";
+        entry.lastPing = Date.now();
+        return;
+      }
+
       const apiPrefix = `${host}/gradio_api`;
 
       // Step 1: Join the queue
