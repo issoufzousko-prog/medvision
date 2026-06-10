@@ -40,9 +40,29 @@ import {
   VERSION,
 } from "./services/vault.js";
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const ENV_PATH = path.join(__dirname, ".env");
+let localFilename;
+try {
+  localFilename = fileURLToPath(import.meta.url);
+} catch {
+  try {
+    localFilename = __filename;
+  } catch {
+    localFilename = "";
+  }
+}
+
+let localDirname;
+try {
+  if (localFilename) {
+    localDirname = path.dirname(localFilename);
+  } else {
+    localDirname = __dirname;
+  }
+} catch {
+  localDirname = process.cwd();
+}
+
+const ENV_PATH = path.join(localDirname, ".env");
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -470,33 +490,48 @@ function cmdStatus() {
 
 // ── Main ──────────────────────────────────────────────────────────────────────
 
-const command = process.argv[2];
+export async function runCli(commandArg) {
+  const command = commandArg || process.argv[2];
 
-printBanner();
+  printBanner();
 
-switch (command) {
-  case "encrypt":
-    await cmdEncrypt();
-    break;
-  case "verify":
-    cmdVerify();
-    break;
-  case "rotate":
-    cmdRotate();
-    break;
-  case "migrate":
-    await cmdMigrate();
-    break;
-  case "fingerprint":
-    cmdFingerprint();
-    break;
-  case "status":
-    cmdStatus();
-    break;
-  default:
-    if (command) {
-      console.log(`[Erreur] Commande inconnue: '${command}'\n`);
-    }
-    printHelp();
-    break;
+  switch (command) {
+    case "encrypt":
+      await cmdEncrypt();
+      break;
+    case "verify":
+      cmdVerify();
+      break;
+    case "rotate":
+      cmdRotate();
+      break;
+    case "migrate":
+      await cmdMigrate();
+      break;
+    case "fingerprint":
+      cmdFingerprint();
+      break;
+    case "status":
+      cmdStatus();
+      break;
+    default:
+      if (command) {
+        console.log(`[Erreur] Commande inconnue: '${command}'\n`);
+      }
+      printHelp();
+      break;
+  }
+}
+
+// Auto-execution check when executed directly via node
+const isMain = process.argv[1] && (
+  process.argv[1].endsWith("vault-cli.js") || 
+  process.argv[1].endsWith("vault-cli")
+);
+
+if (isMain) {
+  runCli().catch((err) => {
+    console.error("[Erreur CLI]", err.message);
+    process.exit(1);
+  });
 }

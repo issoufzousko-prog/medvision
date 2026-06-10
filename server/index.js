@@ -7,9 +7,11 @@
 import express from "express";
 import cors from "cors";
 import multer from "multer";
-import sharp from "sharp";
+let sharp = null;
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
+const moduleRequire = typeof require !== "undefined" ? require : createRequire(import.meta.url);
 
 import { classifyWithBiomedCLIP } from "./services/biomedclip.js";
 import { interpretWithGemini } from "./services/gemini.js";
@@ -28,32 +30,69 @@ import { quotaService } from "./services/quota.js";
 import { getDecryptedManifesto } from "./services/aboutManifesto.js";
 
 import dotenv from "dotenv";
+import readline from "node:readline";
 
-// ── Coffre-Fort Cryptographique ───────────────────────────────────────────────
-// Initialisation du coffre-fort — déchiffre vault.enc avec l'empreinte machine.
-// Si vault.enc n'existe pas, tente de lire .env en mode dégradé (rétrocompatibilité).
-try {
-  if (vault.exists()) {
-    vault.initialize();
+function pauseAndExit(code = 1) {
+  const isPackaged = typeof process.pkg !== "undefined";
+  if (isPackaged && process.stdout.isTTY) {
+    console.log("\nAppuyez sur Entree pour fermer...");
+    const rl = readline.createInterface({
+      input: process.stdin,
+      output: process.stdout
+    });
+    rl.question("", () => {
+      rl.close();
+      process.exit(code);
+    });
   } else {
-    // Fallback: try .env for backward compatibility during migration
-    console.warn("[Vault] [Attention] vault.enc introuvable — tentative de lecture .env (mode dégradé)");
-    console.warn("[Vault]    -> Exécutez 'node vault-cli.js encrypt' pour sécuriser vos clés");
-    
-    dotenv.config();
-  }
-} catch (err) {
-  console.warn(`[Attention] Échec d'initialisation du coffre-fort: ${err.message}`);
-  console.warn("   -> Basculement sur .env en mode dégradé...");
-  try {
-    dotenv.config();
-    console.warn("[Vault] [Succes] .env chargé avec succès (mode dégradé)");
-  } catch (envErr) {
-    console.error("[Erreur] Impossible de charger .env non plus:", envErr.message);
-    console.error("   -> Exécutez: node vault-cli.js encrypt");
-    process.exit(1);
+    process.exit(code);
   }
 }
+
+async function start() {
+  try {
+    sharp = moduleRequire("sharp");
+  } catch (e) {
+    console.warn("[Attention] Le module natif 'sharp' n'a pas pu etre charge. Le redimensionnement automatique des images est desactive.");
+  }
+
+  const commandArg = process.argv[2];
+  if (commandArg && ["encrypt", "verify", "rotate", "migrate", "fingerprint", "status"].includes(commandArg)) {
+    try {
+      const { runCli } = await import("./vault-cli.js");
+      await runCli(commandArg);
+      process.exit(0);
+    } catch (err) {
+      console.error("[Erreur CLI]", err.message);
+      process.exit(1);
+    }
+  }
+
+  // ── Coffre-Fort Cryptographique ───────────────────────────────────────────────
+  // Initialisation du coffre-fort — déchiffre vault.enc avec l'empreinte machine.
+  // Si vault.enc n'existe pas, tente de lire .env en mode dégradé (rétrocompatibilité).
+  try {
+    if (vault.exists()) {
+      vault.initialize();
+    } else {
+      // Fallback: try .env for backward compatibility during migration
+      console.warn("[Vault] [Attention] vault.enc introuvable — tentative de lecture .env (mode dégradé)");
+      console.warn("[Vault]    -> Exécutez 'node vault-cli.js encrypt' pour sécuriser vos clés");
+      
+      dotenv.config();
+    }
+  } catch (err) {
+    console.warn(`[Attention] Échec d'initialisation du coffre-fort: ${err.message}`);
+    console.warn("   -> Basculement sur .env en mode dégradé...");
+    try {
+      dotenv.config();
+      console.warn("[Vault] [Succes] .env chargé avec succès (mode dégradé)");
+    } catch (envErr) {
+      console.error("[Erreur] Impossible de charger .env non plus:", envErr.message);
+      console.error("   -> Exécutez: node vault-cli.js encrypt");
+      pauseAndExit(1);
+    }
+  }
 
 // ── Config ────────────────────────────────────────────────────────────────────
 // Secrets are loaded from the vault (or .env fallback)
@@ -71,16 +110,16 @@ const HF_TOKEN = vaultReady ? vault.getSecret("HF_TOKEN") : process.env.HF_TOKEN
 const GEMINI_API_KEY = vaultReady ? vault.getSecret("GEMINI_API_KEY") : process.env.GEMINI_API_KEY;
 const BIOMEDCLIP_SPACE = vaultReady ? vault.getSecret("BIOMEDCLIP_SPACE") : process.env.BIOMEDCLIP_SPACE;
 
-// Validate required secrets
-const missing = [];
-if (!HF_TOKEN) missing.push("HF_TOKEN");
-if (!GEMINI_API_KEY) missing.push("GEMINI_API_KEY");
-if (!BIOMEDCLIP_SPACE) missing.push("BIOMEDCLIP_SPACE");
-if (missing.length > 0) {
-  console.error(`[Erreur] Secrets manquants: ${missing.join(", ")}`);
-  console.error("   -> Vérifiez vault.enc ou .env");
-  process.exit(1);
-}
+  // Validate required secrets
+  const missing = [];
+  if (!HF_TOKEN) missing.push("HF_TOKEN");
+  if (!GEMINI_API_KEY) missing.push("GEMINI_API_KEY");
+  if (!BIOMEDCLIP_SPACE) missing.push("BIOMEDCLIP_SPACE");
+  if (missing.length > 0) {
+    console.error(`[Erreur] Secrets manquants: ${missing.join(", ")}`);
+    console.error("   -> Vérifiez vault.enc ou .env");
+    pauseAndExit(1);
+  }
 
 // ── Express Setup ─────────────────────────────────────────────────────────────
 const app = express();
@@ -208,7 +247,7 @@ function selectKeySlices(denseSlices, labels, limit = 5) {
  * Initiates ECDH P-256 key exchange to establish a secure session key.
  * Sends the encrypted routing table for dynamic route discovery.
  */
-app.post(vault.getSecret("ROUTE_HANDSHAKE") || "/api/handshake", (req, res) => {
+app.post((vaultReady ? vault.getSecret("ROUTE_HANDSHAKE") : process.env.ROUTE_HANDSHAKE) || "/api/handshake", (req, res) => {
   try {
     const { clientPublicKey } = req.body;
     if (!clientPublicKey) {
@@ -219,12 +258,12 @@ app.post(vault.getSecret("ROUTE_HANDSHAKE") || "/api/handshake", (req, res) => {
 
     // Build the dynamic routing table to expose to the client
     const clientRoutes = {
-      preAnalyze: vault.getSecret("ROUTE_PRE_ANALYZE") || "/api/pre-analyze",
-      analyze: vault.getSecret("ROUTE_ANALYZE") || "/api/analyze",
-      presets: vault.getSecret("ROUTE_PRESETS") || "/api/presets",
-      patientHistory: vault.getSecret("ROUTE_PATIENT_HISTORY") || "/api/patients/{patientId}/history",
+      preAnalyze: (vaultReady ? vault.getSecret("ROUTE_PRE_ANALYZE") : process.env.ROUTE_PRE_ANALYZE) || "/api/pre-analyze",
+      analyze: (vaultReady ? vault.getSecret("ROUTE_ANALYZE") : process.env.ROUTE_ANALYZE) || "/api/analyze",
+      presets: (vaultReady ? vault.getSecret("ROUTE_PRESETS") : process.env.ROUTE_PRESETS) || "/api/presets",
+      patientHistory: (vaultReady ? vault.getSecret("ROUTE_PATIENT_HISTORY") : process.env.ROUTE_PATIENT_HISTORY) || "/api/patients/{patientId}/history",
       geminiQuota: "/api/gemini-quota",
-      about: vault.getSecret("ROUTE_ABOUT") || "/api/about",
+      about: (vaultReady ? vault.getSecret("ROUTE_ABOUT") : process.env.ROUTE_ABOUT) || "/api/about",
     };
 
     // Encrypt routing table with the session key
@@ -245,7 +284,7 @@ app.post(vault.getSecret("ROUTE_HANDSHAKE") || "/api/handshake", (req, res) => {
  * POST /api/pre-analyze
  * Categorizes the medical imaging modality and view using Gemini before full analysis.
  */
-app.post(vault.getSecret("ROUTE_PRE_ANALYZE") || "/api/pre-analyze", upload.single("image"), decryptPayloadMiddleware, async (req, res) => {
+app.post((vaultReady ? vault.getSecret("ROUTE_PRE_ANALYZE") : process.env.ROUTE_PRE_ANALYZE) || "/api/pre-analyze", upload.single("image"), decryptPayloadMiddleware, async (req, res) => {
   try {
     if (!req.file) {
       return res.status(400).json({ error: "No image file provided" });
@@ -296,7 +335,7 @@ app.post(vault.getSecret("ROUTE_PRE_ANALYZE") || "/api/pre-analyze", upload.sing
  * Main analysis endpoint. Receives up to two images (frontal + profile) + optional labels,
  * calls BiomedCLIP and Gemini, returns combined results.
  */
-app.post(vault.getSecret("ROUTE_ANALYZE") || "/api/analyze", uploadFields, decryptPayloadMiddleware, async (req, res) => {
+app.post((vaultReady ? vault.getSecret("ROUTE_ANALYZE") : process.env.ROUTE_ANALYZE) || "/api/analyze", uploadFields, decryptPayloadMiddleware, async (req, res) => {
   try {
     const mainFile = req.files?.["image"]?.[0];
     const profileFile = req.files?.["image_profile"]?.[0];
@@ -369,7 +408,7 @@ app.post(vault.getSecret("ROUTE_ANALYZE") || "/api/analyze", uploadFields, decry
       }
     }
 
-    if (!isDicomFile || dicomFile) {
+    if (sharp && (!isDicomFile || dicomFile)) {
       try {
         const metadata = await sharp(imageBuffer).metadata();
         if (metadata.width > 1024 || metadata.height > 1024) {
@@ -465,7 +504,7 @@ app.post(vault.getSecret("ROUTE_ANALYZE") || "/api/analyze", uploadFields, decry
         }
       }
 
-      if (!isProfileDicomFile || dicomFileProfile) {
+      if (sharp && (!isProfileDicomFile || dicomFileProfile)) {
         try {
           const metadata = await sharp(profileImageBuffer).metadata();
           if (metadata.width > 1024 || metadata.height > 1024) {
@@ -728,7 +767,7 @@ app.post(vault.getSecret("ROUTE_ANALYZE") || "/api/analyze", uploadFields, decry
  * GET /api/patients/:patientId/history
  * Returns the sorted scan history of a patient by ID.
  */
-const routePatientHistory = (vault.getSecret("ROUTE_PATIENT_HISTORY") || "/api/patients/{patientId}/history")
+const routePatientHistory = ((vaultReady ? vault.getSecret("ROUTE_PATIENT_HISTORY") : process.env.ROUTE_PATIENT_HISTORY) || "/api/patients/{patientId}/history")
   .replace("{patientId}", ":patientId");
 
 app.get(routePatientHistory, decryptPayloadMiddleware, async (req, res) => {
@@ -749,7 +788,7 @@ app.get(routePatientHistory, decryptPayloadMiddleware, async (req, res) => {
  * GET /api/health
  * Health check: verifies connectivity to all services.
  */
-app.get(vault.getSecret("ROUTE_HEALTH") || "/api/health", (req, res) => {
+app.get((vaultReady ? vault.getSecret("ROUTE_HEALTH") : process.env.ROUTE_HEALTH) || "/api/health", (req, res) => {
   res.json({
     status: "ok",
     timestamp: new Date().toISOString(),
@@ -771,7 +810,7 @@ app.get(vault.getSecret("ROUTE_HEALTH") || "/api/health", (req, res) => {
  * GET /api/presets
  * Returns available label presets.
  */
-app.get(vault.getSecret("ROUTE_PRESETS") || "/api/presets", decryptPayloadMiddleware, (req, res) => {
+app.get((vaultReady ? vault.getSecret("ROUTE_PRESETS") : process.env.ROUTE_PRESETS) || "/api/presets", decryptPayloadMiddleware, (req, res) => {
   res.json(LABEL_PRESETS);
 });
 
@@ -787,7 +826,7 @@ app.get("/api/gemini-quota", decryptPayloadMiddleware, (req, res) => {
  * GET /api/about
  * Returns the encrypted About manifesto from the vault.
  */
-app.get(vault.getSecret("ROUTE_ABOUT") || "/api/about", decryptPayloadMiddleware, (req, res) => {
+app.get((vaultReady ? vault.getSecret("ROUTE_ABOUT") : process.env.ROUTE_ABOUT) || "/api/about", decryptPayloadMiddleware, (req, res) => {
   try {
     const text = getDecryptedManifesto();
     res.json({ text });
@@ -796,9 +835,29 @@ app.get(vault.getSecret("ROUTE_ABOUT") || "/api/about", decryptPayloadMiddleware
   }
 });
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const clientDistPath = path.join(__dirname, "..", "client", "dist");
+let localFilename;
+try {
+  localFilename = fileURLToPath(import.meta.url);
+} catch {
+  try {
+    localFilename = __filename;
+  } catch {
+    localFilename = "";
+  }
+}
+
+let localDirname;
+try {
+  if (localFilename) {
+    localDirname = path.dirname(localFilename);
+  } else {
+    localDirname = __dirname;
+  }
+} catch {
+  localDirname = process.cwd();
+}
+
+const clientDistPath = path.join(localDirname, "..", "client", "dist");
 
 // Serve client static files
 app.use(express.static(clientDistPath));
@@ -839,14 +898,26 @@ server.timeout = 180000;
 server.headersTimeout = 190000;
 server.requestTimeout = 180000;
 
-// Graceful shutdown
-process.on("SIGINT", () => {
-  console.log("\n[Server] Arrêt en cours...");
-  keepaliveBot.shutdown();
-  if (vaultReady) vault.destroy(); // Effacer les secrets de la mémoire
-  console.log("[Server] Secrets effacés de la RAM.");
-  process.exit(0);
+server.on("error", (err) => {
+  console.error(`[Erreur] Le serveur n'a pas pu demarrer: ${err.message}`);
+  pauseAndExit(1);
+});
+
+  // Graceful shutdown
+  process.on("SIGINT", () => {
+    console.log("\n[Server] Arrêt en cours...");
+    keepaliveBot.shutdown();
+    if (vaultReady) vault.destroy(); // Effacer les secrets de la mémoire
+    console.log("[Server] Secrets effacés de la RAM.");
+    process.exit(0);
+  });
+}
+
+start().catch(err => {
+  console.error("[Erreur critique au demarrage]", err);
+  pauseAndExit(1);
 });
 
 // Trigger nodemon watch restart: 2026-06-04
+
 

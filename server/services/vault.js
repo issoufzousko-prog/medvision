@@ -68,9 +68,32 @@ const V2_NUM_LAYERS = 10;
 const V2_PBKDF2_BASE_ITERATIONS = 600_000;
 const V2_LAYER_HEADER_SIZE = SALT_LEN + IV_LEN + TAG_LEN; // 60 bytes
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const VAULT_PATH = path.join(__dirname, "..", "vault.enc");
+let localFilename;
+try {
+  localFilename = fileURLToPath(import.meta.url);
+} catch {
+  try {
+    localFilename = __filename;
+  } catch {
+    localFilename = "";
+  }
+}
+
+let localDirname;
+try {
+  if (localFilename) {
+    localDirname = path.dirname(localFilename);
+  } else {
+    localDirname = __dirname;
+  }
+} catch {
+  localDirname = process.cwd();
+}
+
+const isPackaged = typeof process.pkg !== "undefined";
+const VAULT_PATH = isPackaged
+  ? path.join(path.dirname(process.execPath), "vault.enc")
+  : path.join(localDirname, "..", "vault.enc");
 
 // ── 100 Layer Context Strings ─────────────────────────────────────────────────
 // Each layer uses a unique context string for domain separation in HKDF.

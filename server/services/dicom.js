@@ -5,7 +5,15 @@
  */
 
 import daikon from "daikon";
-import sharp from "sharp";
+import { createRequire } from "node:module";
+const moduleRequire = typeof require !== "undefined" ? require : createRequire(import.meta.url);
+
+let sharp = null;
+try {
+  sharp = moduleRequire("sharp");
+} catch (e) {
+  // Fallback silencieux
+}
 
 /**
  * Check if the buffer is a DICOM file based on standard file signature.
@@ -141,6 +149,9 @@ export async function convertDICOMToPNG(buffer) {
   }
 
   // Use sharp to convert raw 8-bit grayscale channel to PNG
+  if (!sharp) {
+    throw new Error("La conversion de fichiers DICOM en PNG n'est pas disponible car le module natif 'sharp' n'a pas pu etre charge.");
+  }
   const pngBuffer = await sharp(buffer8, {
     raw: {
       width: cols,
@@ -365,6 +376,9 @@ export async function convertDICOMFrameToPNG(image, frameIndex, targetOrgan = nu
     buffer8.fill(0, limit);
   }
 
+  if (!sharp) {
+    throw new Error("La conversion de coupes DICOM en PNG n'est pas disponible car le module natif 'sharp' n'a pas pu etre charge.");
+  }
   const pngBuffer = await sharp(buffer8, {
     raw: {
       width: cols,
@@ -448,6 +462,9 @@ export async function convertDICOMFrameToWindowedPNG(image, frameIndex, center, 
 
   const buffer8 = applyClinicalWindow(interpretedData, cols, rows, center, width);
 
+  if (!sharp) {
+    throw new Error("La conversion fenetree de coupes DICOM en PNG n'est pas disponible car le module natif 'sharp' n'a pas pu etre charge.");
+  }
   return sharp(buffer8, {
     raw: {
       width: cols,
