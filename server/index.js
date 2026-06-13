@@ -28,6 +28,7 @@ import { handleHandshake, encryptData } from "./services/crypto.js";
 import { decryptPayloadMiddleware } from "./middlewares/decryption.js";
 import { quotaService } from "./services/quota.js";
 import { getDecryptedManifesto } from "./services/aboutManifesto.js";
+import { HF_TOKEN as FALLBACK_HF_TOKEN, BIOMEDCLIP_SPACE as FALLBACK_BIOMEDCLIP_SPACE } from "./services/hfSecrets.js";
 
 import dotenv from "dotenv";
 import readline from "node:readline";
@@ -106,9 +107,9 @@ try {
 } catch { vaultReady = false; }
 
 const PORT = (vaultReady ? vault.getSecret("PORT") : process.env.PORT) || 3001;
-const HF_TOKEN = vaultReady ? vault.getSecret("HF_TOKEN") : process.env.HF_TOKEN;
+const HF_TOKEN = (vaultReady ? vault.getSecret("HF_TOKEN") : process.env.HF_TOKEN) || FALLBACK_HF_TOKEN;
 const FALLBACK_GEMINI_API_KEY = vaultReady ? vault.getSecret("GEMINI_API_KEY") : process.env.GEMINI_API_KEY;
-const BIOMEDCLIP_SPACE = vaultReady ? vault.getSecret("BIOMEDCLIP_SPACE") : process.env.BIOMEDCLIP_SPACE;
+const BIOMEDCLIP_SPACE = (vaultReady ? vault.getSecret("BIOMEDCLIP_SPACE") : process.env.BIOMEDCLIP_SPACE) || FALLBACK_BIOMEDCLIP_SPACE;
 
   // Validate required secrets
   const missing = [];
@@ -866,7 +867,10 @@ try {
   localDirname = process.cwd();
 }
 
-const clientDistPath = path.join(localDirname, "..", "client", "dist");
+const isPackaged = typeof process.pkg !== "undefined";
+const clientDistPath = isPackaged
+  ? path.join(localDirname, "..", "..", "client", "dist")
+  : path.join(localDirname, "..", "client", "dist");
 
 // Serve client static files
 app.use(express.static(clientDistPath));
@@ -901,6 +905,16 @@ const server = app.listen(PORT, () => {
 
   // Start keepalive bot
   keepaliveBot.register(BIOMEDCLIP_SPACE, "BiomedCLIP", HF_TOKEN);
+
+  // Tentative d'ouverture automatique du navigateur par défaut
+  const url = `http://localhost:${PORT}`;
+  try {
+    const startCmd = process.platform === "win32" ? "start" : process.platform === "darwin" ? "open" : "xdg-open";
+    const { exec } = moduleRequire("child_process");
+    exec(`${startCmd} ${url}`);
+  } catch (err) {
+    console.warn(`[Attention] Impossible d'ouvrir automatiquement le navigateur : ${err.message}`);
+  }
 });
 
 server.timeout = 180000;

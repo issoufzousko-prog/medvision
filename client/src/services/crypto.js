@@ -71,7 +71,7 @@ export async function performHandshake() {
       const keyPair = await window.crypto.subtle.generateKey(
         { name: "ECDH", namedCurve: "P-256" },
         true,
-        ["deriveKey"]
+        ["deriveKey", "deriveBits"]
       );
 
       // 2. Export client public key in RAW format (65 bytes)
