@@ -39,12 +39,17 @@ export function handleHandshake(clientPublicKeyHex) {
     // 3. Compute shared secret (32 bytes)
     const sharedSecret = ecdh.computeSecret(clientPublicKeyBytes);
 
+    // Derive AES-256 key via HKDF-SHA256
+    const salt = Buffer.alloc(0);
+    const info = Buffer.from("MEDVISION:SESSION:KEY");
+    const aesKey = crypto.hkdfSync("sha256", sharedSecret, salt, info, 32);
+
     // 4. Generate unique session ID
     const sessionId = crypto.randomBytes(16).toString("hex");
 
     // 5. Store session mapping
     sessions.set(sessionId, {
-      aesKey: sharedSecret, // Shared secret is used directly as the AES-256 symmetric key
+      aesKey, // Derived AES-256 symmetric key via HKDF
       createdAt: Date.now(),
     });
 

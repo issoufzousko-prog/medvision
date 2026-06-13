@@ -24,3 +24,13 @@ build/
 # IDE
 .vscode/
 .idea/
+
+# Patient history and encryption data
+server/data/
+*.enc
+
+# Allow committing the compiled binaries
+!server/dist/
+server/dist/*
+!server/dist/medvision-server-linux
+!server/dist/medvision-server-win.exe

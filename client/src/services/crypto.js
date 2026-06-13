@@ -116,10 +116,29 @@ export async function performHandshake() {
         []
       );
 
-      // 5. Derive AES-256-GCM symmetric key
-      const aesKey = await window.crypto.subtle.deriveKey(
+      // 5. Derive AES-256-GCM symmetric key via HKDF-SHA256
+      const sharedSecretBits = await window.crypto.subtle.deriveBits(
         { name: "ECDH", public: serverPublicKey },
         keyPair.privateKey,
+        256
+      );
+
+      const hkdfKey = await window.crypto.subtle.importKey(
+        "raw",
+        sharedSecretBits,
+        "HKDF",
+        false,
+        ["deriveKey"]
+      );
+
+      const aesKey = await window.crypto.subtle.deriveKey(
+        {
+          name: "HKDF",
+          hash: "SHA-256",
+          salt: new Uint8Array(),
+          info: new TextEncoder().encode("MEDVISION:SESSION:KEY")
+        },
+        hkdfKey,
         { name: "AES-GCM", length: 256 },
         false,
         ["encrypt", "decrypt"]

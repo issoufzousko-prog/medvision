@@ -1,15 +1,8 @@
-/**
- * MedVision — About Manifesto ECC Cascade 5-Layer Generator
- * 
- * Generates 5 static NIST P-256 (prime256v1) keypairs, encrypts the About manifesto
- * in a 5-layer cascade ECIES (ECDH + HKDF-SHA256 + AES-256-GCM), and writes
- * the generated aboutManifesto.js module containing keys, ciphertext, and decoder.
- */
-
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { generateMachineFingerprint } from "./vault.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -58,15 +51,27 @@ C'est là que le travail d'ingénierie dirigé par Zousko Nicanor prend tout son
 En fin de compte, MedVision prouve qu'un logiciel de recherche médicale peut être performant, hautement sécurisé et entièrement ouvert à la communauté mondiale. Zousko Nicanor et les développeurs du projet croient fermement que la collaboration désintéressée est le chemin le plus sûr vers le progrès technologique. Nous encourageons tous les étudiants, médecins et informaticiens à se joindre à cet effort d'évaluation académique afin de poser ensemble les bases d'une collaboration homme-machine harmonieuse, éthique et au bénéfice exclusif de la recherche médicale.`;
 
 function runGenerator() {
-  console.log("Generating 5-layer ECC ECIES cascade for manifesto...");
+  console.log("Generating 5-layer ECC ECIES cascade for manifesto (Machine Bound)...");
 
+  const fingerprint = generateMachineFingerprint();
   const staticKeys = [];
   const NUM_LAYERS = 5;
 
-  // 1. Generate 5 static NIST P-256 keypairs
+  // 1. Derive 5 static NIST P-256 keypairs deterministically from fingerprint
   for (let i = 0; i < NUM_LAYERS; i++) {
+    const context = `ABOUT:ECC:LAYER:${i}:PRIME256V1`;
+    const seedMaterial = `${fingerprint}::${context}::STATIC_KEY_DERIVATION`;
+    const seed = crypto.createHash("sha256").update(seedMaterial).digest();
+    
+    const privKeyBytes = Buffer.from(seed);
+    privKeyBytes[0] = 0; // ensure key < order of prime256v1
+    if (privKeyBytes.every(b => b === 0)) {
+      privKeyBytes[privKeyBytes.length - 1] = 1;
+    }
+
     const ecdh = crypto.createECDH("prime256v1");
-    ecdh.generateKeys();
+    ecdh.setPrivateKey(privKeyBytes);
+    
     staticKeys.push({
       private: ecdh.getPrivateKey().toString("hex"),
       public: ecdh.getPublicKey().toString("hex")
@@ -121,11 +126,7 @@ function runGenerator() {
  */
 
 import crypto from "node:crypto";
-
-// 5-Layer Static ECC NIST P-256 Private Keys (obfuscated in arrays of hex values)
-const PRIVATE_KEYS = [
-  ${staticKeys.map(k => `"${k.private}"`).join(",\n  ")}
-];
+import { generateMachineFingerprint } from "./vault.js";
 
 // 5-Layer Encrypted Manifesto Ciphertext
 const CIPHERTEXT_BASE64 = "${finalCiphertextBase64}";
@@ -142,6 +143,20 @@ export function getDecryptedManifesto() {
 
   const NUM_LAYERS = 5;
   let currentData = Buffer.from(CIPHERTEXT_BASE64, "base64");
+
+  const fingerprint = generateMachineFingerprint();
+  const PRIVATE_KEYS = [];
+  for (let i = 0; i < NUM_LAYERS; i++) {
+    const context = "ABOUT:ECC:LAYER:" + i + ":PRIME256V1";
+    const seedMaterial = fingerprint + "::" + context + "::STATIC_KEY_DERIVATION";
+    const seed = crypto.createHash("sha256").update(seedMaterial).digest();
+    const privKeyBytes = Buffer.from(seed);
+    privKeyBytes[0] = 0;
+    if (privKeyBytes.every(b => b === 0)) {
+      privKeyBytes[privKeyBytes.length - 1] = 1;
+    }
+    PRIVATE_KEYS.push(privKeyBytes.toString("hex"));
+  }
 
   try {
     for (let i = NUM_LAYERS - 1; i >= 0; i--) {

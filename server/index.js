@@ -107,13 +107,12 @@ try {
 
 const PORT = (vaultReady ? vault.getSecret("PORT") : process.env.PORT) || 3001;
 const HF_TOKEN = vaultReady ? vault.getSecret("HF_TOKEN") : process.env.HF_TOKEN;
-const GEMINI_API_KEY = vaultReady ? vault.getSecret("GEMINI_API_KEY") : process.env.GEMINI_API_KEY;
+const FALLBACK_GEMINI_API_KEY = vaultReady ? vault.getSecret("GEMINI_API_KEY") : process.env.GEMINI_API_KEY;
 const BIOMEDCLIP_SPACE = vaultReady ? vault.getSecret("BIOMEDCLIP_SPACE") : process.env.BIOMEDCLIP_SPACE;
 
   // Validate required secrets
   const missing = [];
   if (!HF_TOKEN) missing.push("HF_TOKEN");
-  if (!GEMINI_API_KEY) missing.push("GEMINI_API_KEY");
   if (!BIOMEDCLIP_SPACE) missing.push("BIOMEDCLIP_SPACE");
   if (missing.length > 0) {
     console.error(`[Erreur] Secrets manquants: ${missing.join(", ")}`);
@@ -123,7 +122,7 @@ const BIOMEDCLIP_SPACE = vaultReady ? vault.getSecret("BIOMEDCLIP_SPACE") : proc
 
 // ── Express Setup ─────────────────────────────────────────────────────────────
 const app = express();
-app.use(cors());
+app.use(cors({ origin: ["http://localhost:5173", "http://localhost:5174", "http://localhost:3001"] }));
 app.use(express.json());
 
 // Multer: accept single image upload or DICOM file, max 20MB
@@ -305,8 +304,13 @@ app.post((vaultReady ? vault.getSecret("ROUTE_PRE_ANALYZE") : process.env.ROUTE_
       }
     }
 
+    const activeGeminiKey = req.body.gemini_api_key || FALLBACK_GEMINI_API_KEY;
+    if (!activeGeminiKey) {
+      return res.status(400).json({ error: "Clé API Gemini manquante. Veuillez configurer votre clé dans l'application." });
+    }
+
     console.log(`[Server] Pre-analyzing modality for ${req.file.originalname}...`);
-    const modalityInfo = await detectImagingModality(dicomMetadata, imageBuffer, GEMINI_API_KEY);
+    const modalityInfo = await detectImagingModality(dicomMetadata, imageBuffer, activeGeminiKey);
     
     const contrastInfo = dicomMetadata ? {
       agent: dicomMetadata.contrastAgent,
@@ -315,7 +319,7 @@ app.post((vaultReady ? vault.getSecret("ROUTE_PRE_ANALYZE") : process.env.ROUTE_
     } : null;
 
     console.log("[Server] Generating pre-analysis clinical hyper-dictionary...");
-    const labels = await generateExhaustiveLabels(modalityInfo, contrastInfo, null, GEMINI_API_KEY);
+    const labels = await generateExhaustiveLabels(modalityInfo, contrastInfo, null, activeGeminiKey);
 
     const classification = {
       ...modalityInfo,
@@ -337,6 +341,11 @@ app.post((vaultReady ? vault.getSecret("ROUTE_PRE_ANALYZE") : process.env.ROUTE_
  */
 app.post((vaultReady ? vault.getSecret("ROUTE_ANALYZE") : process.env.ROUTE_ANALYZE) || "/api/analyze", uploadFields, decryptPayloadMiddleware, async (req, res) => {
   try {
+    const activeGeminiKey = req.body.gemini_api_key || FALLBACK_GEMINI_API_KEY;
+    if (!activeGeminiKey) {
+      return res.status(400).json({ error: "Clé API Gemini manquante. Veuillez configurer votre clé dans l'application." });
+    }
+
     const mainFile = req.files?.["image"]?.[0];
     const profileFile = req.files?.["image_profile"]?.[0];
     const dicomFile = req.files?.["dicom_file"]?.[0];
@@ -426,7 +435,7 @@ app.post((vaultReady ? vault.getSecret("ROUTE_ANALYZE") : process.env.ROUTE_ANAL
     // ── Detect Imaging Modality ──
     let modalityInfo = null;
     try {
-      modalityInfo = await detectImagingModality(dicomMetadata, imageBuffer, GEMINI_API_KEY);
+      modalityInfo = await detectImagingModality(dicomMetadata, imageBuffer, activeGeminiKey);
       console.log(`[Server] Detected modality: ${modalityInfo.modality} (${modalityInfo.description})`);
     } catch (err) {
       console.warn(`[Server] Modality detection failed: ${err.message}`);
@@ -457,7 +466,7 @@ app.post((vaultReady ? vault.getSecret("ROUTE_ANALYZE") : process.env.ROUTE_ANAL
         } : null);
 
         console.log("[Server] Generating clinical hyper-dictionary labels...");
-        const expanded = await generateExhaustiveLabels(modalityInfo, contrastInfo, clinicalContext, GEMINI_API_KEY);
+        const expanded = await generateExhaustiveLabels(modalityInfo, contrastInfo, clinicalContext, activeGeminiKey);
         if (expanded && expanded.length > 0) {
           labels = expanded;
           console.log(`[Server] Exhaustive dictionary generated with ${labels.length} terms`);
@@ -705,7 +714,7 @@ app.post((vaultReady ? vault.getSecret("ROUTE_ANALYZE") : process.env.ROUTE_ANAL
       imageBuffer,
       mimeType,
       biomedclipResult,
-      GEMINI_API_KEY,
+      activeGeminiKey,
       dicomMetadata,
       profileImageBuffer,
       profileMimeType,
@@ -798,7 +807,7 @@ app.get((vaultReady ? vault.getSecret("ROUTE_HEALTH") : process.env.ROUTE_HEALTH
         configured: !!BIOMEDCLIP_SPACE,
       },
       gemini: {
-        configured: !!GEMINI_API_KEY,
+        configured: !!FALLBACK_GEMINI_API_KEY,
       },
     },
     keepalive: keepaliveBot.status(),
@@ -917,7 +926,5 @@ start().catch(err => {
   console.error("[Erreur critique au demarrage]", err);
   pauseAndExit(1);
 });
-
-// Trigger nodemon watch restart: 2026-06-04
 
 

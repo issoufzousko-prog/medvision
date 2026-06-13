@@ -71,6 +71,14 @@ async function requestSecure(logicalUrl, options = {}) {
 
   let body = options.body;
 
+  // Append user's Gemini API key to FormData dynamically before encryption
+  if (body instanceof FormData) {
+    const userKey = localStorage.getItem("medvision_gemini_key");
+    if (userKey) {
+      body.append("gemini_api_key", userKey);
+    }
+  }
+
   // Encrypt request payload
   if (body) {
     if (body instanceof FormData) {
