@@ -1,8 +1,4 @@
-/**
- * MedVision — Backend Orchestrator
- * Express server that receives medical images and routes them
- * to BiomedCLIP (HuggingFace Space) + Gemini (Google AI Studio).
- */
+
 
 import express from "express";
 import cors from "cors";
@@ -69,14 +65,14 @@ async function start() {
     }
   }
 
-  // ── Coffre-Fort Cryptographique ───────────────────────────────────────────────
-  // Initialisation du coffre-fort — déchiffre vault.enc avec l'empreinte machine.
-  // Si vault.enc n'existe pas, tente de lire .env en mode dégradé (rétrocompatibilité).
+  
+  
+  
   try {
     if (vault.exists()) {
       vault.initialize();
     } else {
-      // Fallback: try .env for backward compatibility during migration
+      
       console.warn("[Vault] [Attention] vault.enc introuvable — tentative de lecture .env (mode dégradé)");
       console.warn("[Vault]    -> Exécutez 'node vault-cli.js encrypt' pour sécuriser vos clés");
       
@@ -95,13 +91,13 @@ async function start() {
     }
   }
 
-// ── Config ────────────────────────────────────────────────────────────────────
-// Secrets are loaded from the vault (or .env fallback)
-// Track whether vault was actually initialized successfully
+
+
+
 let vaultReady = false;
 try {
   if (vault.exists()) {
-    vault.getSecret("PORT"); // Test if vault is usable
+    vault.getSecret("PORT"); 
     vaultReady = true;
   }
 } catch { vaultReady = false; }
@@ -111,7 +107,7 @@ const HF_TOKEN = (vaultReady ? vault.getSecret("HF_TOKEN") : process.env.HF_TOKE
 const FALLBACK_GEMINI_API_KEY = vaultReady ? vault.getSecret("GEMINI_API_KEY") : process.env.GEMINI_API_KEY;
 const BIOMEDCLIP_SPACE = (vaultReady ? vault.getSecret("BIOMEDCLIP_SPACE") : process.env.BIOMEDCLIP_SPACE) || FALLBACK_BIOMEDCLIP_SPACE;
 
-  // Validate required secrets
+  
   const missing = [];
   if (!HF_TOKEN) missing.push("HF_TOKEN");
   if (!BIOMEDCLIP_SPACE) missing.push("BIOMEDCLIP_SPACE");
@@ -121,12 +117,12 @@ const BIOMEDCLIP_SPACE = (vaultReady ? vault.getSecret("BIOMEDCLIP_SPACE") : pro
     pauseAndExit(1);
   }
 
-// ── Express Setup ─────────────────────────────────────────────────────────────
+
 const app = express();
 app.use(cors({ origin: ["http://localhost:5173", "http://localhost:5174", "http://localhost:3001"] }));
 app.use(express.json());
 
-// Multer: accept single image upload or DICOM file, max 20MB
+
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 20 * 1024 * 1024 },
@@ -147,7 +143,7 @@ const upload = multer({
   },
 });
 
-// Configure Multer for dual-view uploads (frontal + lateral profile + raw DICOM files)
+
 const uploadFields = upload.fields([
   { name: "image", maxCount: 1 },
   { name: "image_profile", maxCount: 1 },
@@ -155,7 +151,7 @@ const uploadFields = upload.fields([
   { name: "dicom_file_profile", maxCount: 1 }
 ]);
 
-// ── Default Medical Labels ────────────────────────────────────────────────────
+
 const DEFAULT_LABELS = [
   "normal",
   "bacterial pneumonia",
@@ -186,13 +182,18 @@ const LABEL_PRESETS = {
   ],
   dermatology: ["benign", "malignant", "melanoma", "basal cell carcinoma", "dermatofibroma", "nevus", "vascular lesion"],
   ophthalmology: ["normal", "diabetic retinopathy", "glaucoma", "age-related macular degeneration", "cataract"],
-  general: ["normal", "abnormal"],
+  general: [
+    "normal findings",
+    "pathological lesion",
+    "inflammatory process",
+    "infectious infiltrate",
+    "tumor or neoplasm",
+    "hemorrhage",
+    "edema"
+  ],
 };
 
-/**
- * Selects a subset of key slices from a dense set based on pathological suspicion
- * while enforcing Z-axis spacing constraint to cover the lesion's Z-axis span.
- */
+
 function selectKeySlices(denseSlices, labels, limit = 5) {
   denseSlices.sort((a, b) => a.sliceIndex - b.sliceIndex);
   if (denseSlices.length <= limit) return denseSlices;
@@ -240,13 +241,9 @@ function selectKeySlices(denseSlices, labels, limit = 5) {
   return selected;
 }
 
-// ── Routes ────────────────────────────────────────────────────────────────────
 
-/**
- * POST /api/handshake
- * Initiates ECDH P-256 key exchange to establish a secure session key.
- * Sends the encrypted routing table for dynamic route discovery.
- */
+
+
 app.post((vaultReady ? vault.getSecret("ROUTE_HANDSHAKE") : process.env.ROUTE_HANDSHAKE) || "/api/handshake", (req, res) => {
   try {
     const { clientPublicKey } = req.body;
@@ -256,7 +253,7 @@ app.post((vaultReady ? vault.getSecret("ROUTE_HANDSHAKE") : process.env.ROUTE_HA
     const handshakeResult = handleHandshake(clientPublicKey);
     const { sessionId, serverPublicKey } = handshakeResult;
 
-    // Build the dynamic routing table to expose to the client
+    
     const clientRoutes = {
       preAnalyze: (vaultReady ? vault.getSecret("ROUTE_PRE_ANALYZE") : process.env.ROUTE_PRE_ANALYZE) || "/api/pre-analyze",
       analyze: (vaultReady ? vault.getSecret("ROUTE_ANALYZE") : process.env.ROUTE_ANALYZE) || "/api/analyze",
@@ -266,7 +263,7 @@ app.post((vaultReady ? vault.getSecret("ROUTE_HANDSHAKE") : process.env.ROUTE_HA
       about: (vaultReady ? vault.getSecret("ROUTE_ABOUT") : process.env.ROUTE_ABOUT) || "/api/about",
     };
 
-    // Encrypt routing table with the session key
+    
     const encryptedRoutes = encryptData(sessionId, Buffer.from(JSON.stringify(clientRoutes), "utf-8"));
 
     res.json({
@@ -280,10 +277,7 @@ app.post((vaultReady ? vault.getSecret("ROUTE_HANDSHAKE") : process.env.ROUTE_HA
   }
 });
 
-/**
- * POST /api/pre-analyze
- * Categorizes the medical imaging modality and view using Gemini before full analysis.
- */
+
 app.post((vaultReady ? vault.getSecret("ROUTE_PRE_ANALYZE") : process.env.ROUTE_PRE_ANALYZE) || "/api/pre-analyze", upload.single("image"), decryptPayloadMiddleware, async (req, res) => {
   try {
     if (!req.file) {
@@ -335,11 +329,7 @@ app.post((vaultReady ? vault.getSecret("ROUTE_PRE_ANALYZE") : process.env.ROUTE_
   }
 });
 
-/**
- * POST /api/analyze
- * Main analysis endpoint. Receives up to two images (frontal + profile) + optional labels,
- * calls BiomedCLIP and Gemini, returns combined results.
- */
+
 app.post((vaultReady ? vault.getSecret("ROUTE_ANALYZE") : process.env.ROUTE_ANALYZE) || "/api/analyze", uploadFields, decryptPayloadMiddleware, async (req, res) => {
   try {
     const activeGeminiKey = req.body.gemini_api_key || FALLBACK_GEMINI_API_KEY;
@@ -356,7 +346,7 @@ app.post((vaultReady ? vault.getSecret("ROUTE_ANALYZE") : process.env.ROUTE_ANAL
       return res.status(400).json({ error: "No primary image file provided" });
     }
 
-    // Parse labels from request or use defaults (Priority: explicit labels from client > preset > default labels)
+    
     let labels = null;
     if (req.body.labels) {
       try {
@@ -394,7 +384,7 @@ app.post((vaultReady ? vault.getSecret("ROUTE_ANALYZE") : process.env.ROUTE_ANAL
     }
     console.log(`${"═".repeat(60)}`);
 
-    // ── Handle Primary file ──
+    
     let imageBuffer = mainFile.buffer;
     let mimeType = mainFile.mimetype;
     let dicomMetadata = null;
@@ -433,7 +423,7 @@ app.post((vaultReady ? vault.getSecret("ROUTE_ANALYZE") : process.env.ROUTE_ANAL
       }
     }
 
-    // ── Detect Imaging Modality ──
+    
     let modalityInfo = null;
     try {
       modalityInfo = await detectImagingModality(dicomMetadata, imageBuffer, activeGeminiKey);
@@ -443,7 +433,7 @@ app.post((vaultReady ? vault.getSecret("ROUTE_ANALYZE") : process.env.ROUTE_ANAL
       modalityInfo = { modality: "other", view: "other", category: "other", description: "Inconnu" };
     }
 
-    // ── Generate/Select Labels ──
+    
     let isDefaultOrEmpty = !req.body.labels;
     if (req.body.labels) {
       try {
@@ -486,7 +476,7 @@ app.post((vaultReady ? vault.getSecret("ROUTE_ANALYZE") : process.env.ROUTE_ANAL
       }
     }
 
-    // ── Handle Profile file ──
+    
     let profileImageBuffer = null;
     let profileMimeType = null;
     let profileDicomMetadata = null;
@@ -530,16 +520,16 @@ app.post((vaultReady ? vault.getSecret("ROUTE_ANALYZE") : process.env.ROUTE_ANAL
       }
     }
 
-    // ── Labels are already processed and contrast-adapted early ──
+    
 
-    // ── Check Cache (using converted/optimized buffers) ──
+    
     const cached = cache.get(imageBuffer, labels, profileImageBuffer, clinicalContext);
     if (cached) {
       console.log("[Server] Returning CACHED result");
       return res.json({ ...cached, cached: true });
     }
 
-    // ── Check if Multi-frame DICOM or Series of Files for Slice Sampling ──
+    
     let slices = null;
     const dicomFiles = req.files?.["dicom_file"];
     const targetOrgan = clinicalContext?.targetOrgan || null;
@@ -603,7 +593,7 @@ app.post((vaultReady ? vault.getSecret("ROUTE_ANALYZE") : process.env.ROUTE_ANAL
       }
     }
 
-    // ── Run BiomedCLIP + Gemini in Parallel ──
+    
     const startTime = Date.now();
 
     let biomedclipResult = null;
@@ -631,19 +621,19 @@ app.post((vaultReady ? vault.getSecret("ROUTE_ANALYZE") : process.env.ROUTE_ANAL
       sliceOutputs = results[0];
       biomedclipProfileResult = results[1];
 
-      // Attach results to slices
+      
       slices.forEach((slice, idx) => {
         slice.classificationResults = sliceOutputs[idx];
       });
 
-      // ── Phase 3: Spatial Filtering & Z-axis Peak Detection ──
+      
       if (!hasManualSlices && slices.length > 5) {
         console.log(`[Server] Filtering ${slices.length} scanned slices down to 5 key slices via Z-axis Peak Detection...`);
         slices = selectKeySlices(slices, labels, 5);
         sliceOutputs = slices.map(s => s.classificationResults);
       }
 
-      // Aggregate probabilities (Max & Mean)
+      
       const maxResults = {};
       const meanResults = {};
 
@@ -668,7 +658,7 @@ app.post((vaultReady ? vault.getSecret("ROUTE_ANALYZE") : process.env.ROUTE_ANAL
       biomedclipResult = {
         model: "BiomedCLIP",
         status: sliceOutputs.every(o => o.status === "success") ? "success" : (sliceOutputs.some(o => o.status === "success") ? "partial_success" : "error"),
-        results: maxResults, // Use max as main to avoid false negatives in UI
+        results: maxResults, 
         aggregated: {
           max: maxResults,
           mean: meanResults
@@ -689,7 +679,7 @@ app.post((vaultReady ? vault.getSecret("ROUTE_ANALYZE") : process.env.ROUTE_ANAL
         latency_ms: sliceOutputs.reduce((acc, o) => acc + (o.latency_ms || 0), 0) / sliceOutputs.length
       };
     } else {
-      // Standard single image flow
+      
       const biomedclipPromise = classifyWithBiomedCLIP(
         imageBuffer, labels, BIOMEDCLIP_SPACE, HF_TOKEN
       );
@@ -710,7 +700,7 @@ app.post((vaultReady ? vault.getSecret("ROUTE_ANALYZE") : process.env.ROUTE_ANAL
       biomedclipProfileResult = res2;
     }
 
-    // Start Gemini interpretation with classifications, DICOM metadata, clinical context, and slices
+    
     const geminiResult = await interpretWithGemini(
       imageBuffer,
       mimeType,
@@ -725,7 +715,7 @@ app.post((vaultReady ? vault.getSecret("ROUTE_ANALYZE") : process.env.ROUTE_ANAL
       slices
     );
 
-    // ── Aggregate Results ──
+    
     const analysis = aggregateResults(biomedclipResult, geminiResult, {
       originalName: mainFile.originalname,
       size: mainFile.size,
@@ -733,7 +723,7 @@ app.post((vaultReady ? vault.getSecret("ROUTE_ANALYZE") : process.env.ROUTE_ANAL
       dicom: dicomMetadata,
     });
 
-    // Add profile info to performance/metadata if present
+    
     if (profileFile) {
       analysis.profileImage = {
         originalName: profileFile.originalname,
@@ -747,19 +737,19 @@ app.post((vaultReady ? vault.getSecret("ROUTE_ANALYZE") : process.env.ROUTE_ANAL
     const totalTime = Date.now() - startTime;
     console.log(`\n[Succes] ANALYSIS COMPLETE in ${totalTime}ms`);
 
-    // If main was DICOM, return its base64 PNG
+    
     if (isDicomFile) {
       analysis.convertedImage = `data:image/png;base64,${imageBuffer.toString("base64")}`;
     }
-    // If profile was DICOM, return its base64 PNG
+    
     if (profileFile && isProfileDicomFile) {
       analysis.convertedProfileImage = `data:image/png;base64,${profileImageBuffer.toString("base64")}`;
     }
 
-    // Cache result
+    
     cache.set(imageBuffer, labels, analysis, profileImageBuffer, clinicalContext);
 
-    // Save to patient scan history
+    
     const patientId = dicomMetadata?.patientId || profileDicomMetadata?.patientId || clinicalContext?.patientId;
     if (patientId) {
       await saveScanResult(patientId, analysis);
@@ -773,10 +763,7 @@ app.post((vaultReady ? vault.getSecret("ROUTE_ANALYZE") : process.env.ROUTE_ANAL
   }
 });
 
-/**
- * GET /api/patients/:patientId/history
- * Returns the sorted scan history of a patient by ID.
- */
+
 const routePatientHistory = ((vaultReady ? vault.getSecret("ROUTE_PATIENT_HISTORY") : process.env.ROUTE_PATIENT_HISTORY) || "/api/patients/{patientId}/history")
   .replace("{patientId}", ":patientId");
 
@@ -794,10 +781,7 @@ app.get(routePatientHistory, decryptPayloadMiddleware, async (req, res) => {
   }
 });
 
-/**
- * GET /api/health
- * Health check: verifies connectivity to all services.
- */
+
 app.get((vaultReady ? vault.getSecret("ROUTE_HEALTH") : process.env.ROUTE_HEALTH) || "/api/health", (req, res) => {
   res.json({
     status: "ok",
@@ -816,26 +800,17 @@ app.get((vaultReady ? vault.getSecret("ROUTE_HEALTH") : process.env.ROUTE_HEALTH
   });
 });
 
-/**
- * GET /api/presets
- * Returns available label presets.
- */
+
 app.get((vaultReady ? vault.getSecret("ROUTE_PRESETS") : process.env.ROUTE_PRESETS) || "/api/presets", decryptPayloadMiddleware, (req, res) => {
   res.json(LABEL_PRESETS);
 });
 
-/**
- * GET /api/gemini-quota
- * Returns real-time Gemini API quota status.
- */
+
 app.get("/api/gemini-quota", decryptPayloadMiddleware, (req, res) => {
   res.json(quotaService.getQuotaStatus());
 });
 
-/**
- * GET /api/about
- * Returns the encrypted About manifesto from the vault.
- */
+
 app.get((vaultReady ? vault.getSecret("ROUTE_ABOUT") : process.env.ROUTE_ABOUT) || "/api/about", decryptPayloadMiddleware, (req, res) => {
   try {
     const text = getDecryptedManifesto();
@@ -872,10 +847,10 @@ const clientDistPath = isPackaged
   ? path.join(localDirname, "..", "..", "client", "dist")
   : path.join(localDirname, "..", "client", "dist");
 
-// Serve client static files
+
 app.use(express.static(clientDistPath));
 
-// Fallback to index.html for SPA routing, ignoring API calls
+
 app.get("*", (req, res, next) => {
   if (req.path.startsWith("/api/")) {
     return next();
@@ -883,7 +858,7 @@ app.get("*", (req, res, next) => {
   res.sendFile(path.join(clientDistPath, "index.html"));
 });
 
-// ── Error Handler ─────────────────────────────────────────────────────────────
+
 app.use((err, req, res, next) => {
   console.error("[Server] Error in middleware pipeline:", err);
   if (err instanceof multer.MulterError) {
@@ -895,7 +870,7 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: "Internal server error" });
 });
 
-// ── Start Server ──────────────────────────────────────────────────────────────
+
 const server = app.listen(PORT, () => {
   console.log(`\n[Server] MedVision Backend running on http://localhost:${PORT}`);
   console.log(`   BiomedCLIP Space: ${BIOMEDCLIP_SPACE}`);
@@ -903,10 +878,10 @@ const server = app.listen(PORT, () => {
   console.log(`   Coffre-fort: ${vaultReady ? "vault.enc (CASCADE ECC ×100 secp521r1 + AES-256-GCM)" : ".env (non chiffré)"}`);
   console.log(`   Cache: in-memory (SHA256)\n`);
 
-  // Start keepalive bot
+  
   keepaliveBot.register(BIOMEDCLIP_SPACE, "BiomedCLIP", HF_TOKEN);
 
-  // Tentative d'ouverture automatique du navigateur par défaut
+  
   const url = `http://localhost:${PORT}`;
   try {
     const startCmd = process.platform === "win32" ? "start" : process.platform === "darwin" ? "open" : "xdg-open";
@@ -926,11 +901,11 @@ server.on("error", (err) => {
   pauseAndExit(1);
 });
 
-  // Graceful shutdown
+  
   process.on("SIGINT", () => {
     console.log("\n[Server] Arrêt en cours...");
     keepaliveBot.shutdown();
-    if (vaultReady) vault.destroy(); // Effacer les secrets de la mémoire
+    if (vaultReady) vault.destroy(); 
     console.log("[Server] Secrets effacés de la RAM.");
     process.exit(0);
   });

@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="mvGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00d4bd"/>
+      <stop offset="50%" stop-color="#0f62fe"/>
+      <stop offset="100%" stop-color="#78a9ff"/>
+    </linearGradient>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e1e1e"/>
+      <stop offset="100%" stop-color="#121212"/>
+    </linearGradient>
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="1.5" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+  </defs>
+  
+  <!-- Container Background -->
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#bgGrad)" stroke="#393939" stroke-width="2"/>
+  
+  <!-- Medical Vision Cross / Focus Core -->
+  <g filter="url(#glow)">
+    <!-- Central Pulse Wave -->
+    <path d="M 12 32 L 22 32 L 26 22 L 31 42 L 36 25 L 40 35 L 43 32 L 52 32" fill="none" stroke="url(#mvGrad)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    
+    <!-- Vision Iris / Focus Bracket Accents -->
+    <circle cx="32" cy="32" r="18" fill="none" stroke="url(#mvGrad)" stroke-width="1.5" stroke-dasharray="8 6" opacity="0.6"/>
+    <circle cx="32" cy="32" r="4" fill="#00d4bd"/>
+  </g>
+</svg>

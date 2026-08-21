@@ -9,12 +9,10 @@ import {
   getRoutes,
 } from "./crypto.js";
 
-// Use relative URL — Vite proxies /api to backend on port 3001
+
 const API_BASE = "";
 
-/**
- * Resolves logical URLs to dynamic paths from the session routing table.
- */
+
 function resolveRoute(logicalUrl) {
   if (logicalUrl === "/api/handshake" || logicalUrl === "/api/health") {
     return logicalUrl;
@@ -48,19 +46,16 @@ function resolveRoute(logicalUrl) {
   return logicalUrl;
 }
 
-/**
- * Orchestrates secure communication with the backend.
- * Handles transparent payload encryption (JSON / files) and auto-negotiates session keys.
- */
+
 async function requestSecure(logicalUrl, options = {}) {
-  // 1. Ensure active secure session
+  
   if (logicalUrl !== "/api/handshake" && logicalUrl !== "/api/health") {
     if (!hasSession()) {
       await performHandshake();
     }
   }
 
-  // 2. Resolve dynamic route from memory
+  
   const url = resolveRoute(logicalUrl);
 
   const sessionId = getSessionId();
@@ -71,7 +66,7 @@ async function requestSecure(logicalUrl, options = {}) {
 
   let body = options.body;
 
-  // Append user's Gemini API key to FormData dynamically before encryption
+  
   if (body instanceof FormData) {
     const userKey = localStorage.getItem("medvision_gemini_key");
     if (userKey) {
@@ -79,7 +74,7 @@ async function requestSecure(logicalUrl, options = {}) {
     }
   }
 
-  // Encrypt request payload
+  
   if (body) {
     if (body instanceof FormData) {
       const encryptedForm = new FormData();
@@ -118,32 +113,37 @@ async function requestSecure(logicalUrl, options = {}) {
 
   let response = await fetch(url, fetchOptions);
 
-  // Auto-heal: re-negotiate keys and retry request if session expired
+  
   if (response.status === 401 && logicalUrl !== "/api/handshake") {
     try {
       const errBody = await response.clone().json();
       if (errBody && errBody.code === "SESSION_EXPIRED") {
         console.warn("[Crypto] Secure session expired. Re-negotiating keys...");
         await performHandshake();
-        return requestSecure(logicalUrl, options); // Retry request with the new key and the same logical URL
+        return requestSecure(logicalUrl, options); 
       }
     } catch (e) {
-      // Ignore JSON/clone errors
+      
     }
   }
 
   if (!response.ok) {
+    let errorMessage = `Erreur HTTP ${response.status}`;
     try {
       const errBody = await response.clone().json();
       if (errBody && errBody.encrypted) {
         const decrypted = await decryptJSON(errBody.iv, errBody.ciphertext);
-        throw new Error(decrypted.error || `Erreur HTTP ${response.status}`);
+        errorMessage = decrypted.details || decrypted.error || errorMessage;
+      } else if (errBody && (errBody.error || errBody.details)) {
+        errorMessage = errBody.details || errBody.error || errorMessage;
       }
     } catch (e) {
-      // Ignore
+      try {
+        const text = await response.text();
+        if (text) errorMessage = text;
+      } catch {}
     }
-    const text = await response.text().catch(() => "Erreur reseau");
-    throw new Error(text || `Erreur HTTP ${response.status}`);
+    throw new Error(errorMessage);
   }
 
   const respBody = await response.json();
@@ -155,9 +155,7 @@ async function requestSecure(logicalUrl, options = {}) {
   return respBody;
 }
 
-/**
- * Pre-analyze a medical image to determine its modality and view.
- */
+
 export async function preAnalyzeImage(imageFile) {
   const formData = new FormData();
   formData.append("image", imageFile);
@@ -168,9 +166,7 @@ export async function preAnalyzeImage(imageFile) {
   });
 }
 
-/**
- * Analyze a medical image (or dual frontal + profile views).
- */
+
 export async function analyzeImage(
   imageFile,
   labels = [],
@@ -215,7 +211,7 @@ export async function analyzeImage(
   onProgress({ stage: "uploading", message: "Envoi des images pour analyse..." });
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 180_000); // 3 min timeout for dual-analysis
+  const timeout = setTimeout(() => controller.abort(), 180_000); 
 
   try {
     const result = await requestSecure(`/api/analyze`, {
@@ -236,10 +232,7 @@ export async function analyzeImage(
   }
 }
 
-/**
- * Check health status of all services.
- * Keep this public/unencrypted for external monitoring compatibility.
- */
+
 export async function checkHealth() {
   try {
     const response = await fetch(`${API_BASE}/api/health`, {
@@ -252,18 +245,14 @@ export async function checkHealth() {
   }
 }
 
-/**
- * Get available label presets.
- */
+
 export async function getPresets() {
   return requestSecure(`/api/presets`);
 }
 
-/**
- * Get patient history.
- */
+
 export async function getPatientHistory(patientId) {
-  // Encrypt patient ID parameter and encode as URL-safe base64 JSON string
+  
   const encryptedParam = await encryptJSON(patientId);
   const jsonStr = JSON.stringify(encryptedParam);
 
@@ -274,16 +263,12 @@ export async function getPatientHistory(patientId) {
   return requestSecure(`/api/patients/${urlSafeBase64}/history`);
 }
 
-/**
- * Fetch Gemini API quota status in real-time.
- */
+
 export async function getGeminiQuota() {
   return requestSecure(`/api/gemini-quota`);
 }
 
-/**
- * Fetch the encrypted About manifesto from the vault.
- */
+
 export async function getAboutManifesto() {
   return requestSecure(`/api/about`);
 }

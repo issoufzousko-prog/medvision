@@ -1,16 +1,11 @@
-/**
- * MedVision — BiomedCLIP Service
- * Calls the BiomedCLIP HuggingFace Space via direct HTTP queue endpoints.
- */
+
 
 import { vault } from "./vault.js";
 
 const MAX_RETRIES = 3;
-const RETRY_DELAY = 5000; // 5 seconds
+const RETRY_DELAY = 5000; 
 
-/**
- * Helper to dynamically resolve the Space host URL from Hugging Face API.
- */
+
 async function getSpaceHost(spaceId, token) {
   try {
     const res = await fetch(`https://huggingface.co/api/spaces/${spaceId}`, {
@@ -29,20 +24,12 @@ async function getSpaceHost(spaceId, token) {
   return `https://${cleanUsername}-${cleanRepo}.hf.space`;
 }
 
-/**
- * Classify a medical image using BiomedCLIP (zero-shot).
- *
- * @param {Buffer} imageBuffer — Raw image buffer
- * @param {string[]} labels — Array of classification labels
- * @param {string} spaceId — HuggingFace Space ID
- * @param {string} hfToken — HuggingFace access token
- * @returns {Promise<{model: string, results: Object<string,number>, latency_ms: number}>}
- */
+
 export async function classifyWithBiomedCLIP(imageBuffer, labels, spaceId, hfToken) {
   const startTime = Date.now();
   let lastError = null;
 
-  // Resolve host once
+  
   const host = await getSpaceHost(spaceId, hfToken);
   const apiPrefix = `${host}/gradio_api`;
   const classifyPath = vault.getSecret("BIOMEDCLIP_CLASSIFY_ENDPOINT") || "/call/classify";
@@ -51,10 +38,10 @@ export async function classifyWithBiomedCLIP(imageBuffer, labels, spaceId, hfTok
     try {
       console.log(`[BiomedCLIP] Attempt ${attempt}/${MAX_RETRIES} — connecting to direct HTTP API at ${apiPrefix}…`);
 
-      // Convert buffer to base64 Data URL
+      
       const base64Image = `data:image/png;base64,${imageBuffer.toString("base64")}`;
 
-      // Step 1: Join the Gradio queue
+      
       console.log("[BiomedCLIP] Step 1: Sending request to join queue...");
       const joinRes = await fetch(`${apiPrefix}${classifyPath}`, {
         method: "POST",
@@ -81,7 +68,7 @@ export async function classifyWithBiomedCLIP(imageBuffer, labels, spaceId, hfTok
         throw new Error(`Queue join did not return event_id: ${JSON.stringify(joinJson)}`);
       }
 
-      // Step 2: Stream results using GET
+      
       console.log("[BiomedCLIP] Step 2: Fetching event stream...");
       const eventRes = await fetch(`${apiPrefix}${classifyPath}/${eventId}`, {
         headers: hfToken ? { "Authorization": `Bearer ${hfToken}` } : {}
@@ -105,7 +92,7 @@ export async function classifyWithBiomedCLIP(imageBuffer, labels, spaceId, hfTok
           const chunk = decoder.decode(value, { stream: !done });
           fullOutput += chunk;
 
-          // Parse SSE chunks dynamically as they arrive
+          
           const lines = fullOutput.split("\n");
           let hasComplete = false;
           let hasError = false;
@@ -122,7 +109,7 @@ export async function classifyWithBiomedCLIP(imageBuffer, labels, spaceId, hfTok
                   rawData = parsed;
                 }
               } catch (e) {
-                // Ignore intermediate non-JSON or heartbeat chunks
+                
               }
             }
           }
@@ -145,7 +132,7 @@ export async function classifyWithBiomedCLIP(imageBuffer, labels, spaceId, hfTok
       const latency = Date.now() - startTime;
       const finalData = Array.isArray(rawData) ? rawData[0] : rawData;
 
-      // Parse Gradio Label output format
+      
       let results = {};
       if (finalData && finalData.confidences) {
         for (const conf of finalData.confidences) {
@@ -175,7 +162,7 @@ export async function classifyWithBiomedCLIP(imageBuffer, labels, spaceId, hfTok
     }
   }
 
-  // All retries exhausted
+  
   const latency = Date.now() - startTime;
   console.error(`[BiomedCLIP] ALL RETRIES FAILED after ${latency}ms: ${lastError?.message}`);
 

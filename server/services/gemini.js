@@ -1,27 +1,10 @@
-/**
- * MedVision — Gemini Interpretation Service
- * Uses Google AI Studio free API to generate medical image interpretations.
- * Supports dual-view (face + profile) radiography interpretation.
- */
+
 
 import { GoogleGenAI } from "@google/genai";
 import { vault } from "./vault.js";
 import { wrapGeminiClient } from "./quota.js";
 
-/**
- * Interpret medical image analysis results using Gemini.
- *
- * @param {Buffer} imageBuffer — Raw image buffer (Frontal view)
- * @param {string} mimeType — Image MIME type (e.g. "image/png")
- * @param {object} classificationResults — Results from BiomedCLIP for frontal view
- * @param {string} apiKey — Google AI Studio API key
- * @param {object} [dicomMetadata] — DICOM metadata for frontal view
- * @param {Buffer} [profileImageBuffer] — Optional raw image buffer (Lateral view)
- * @param {string} [profileMimeType] — Optional profile image MIME type
- * @param {object} [profileClassificationResults] — Optional results from BiomedCLIP for lateral view
- * @param {object} [profileDicomMetadata] — Optional DICOM metadata for lateral view
- * @returns {Promise<{interpretation: string, latency_ms: number, status: string}>}
- */
+
 export async function interpretWithGemini(
   imageBuffer,
   mimeType,
@@ -40,7 +23,7 @@ export async function interpretWithGemini(
   try {
     const ai = wrapGeminiClient(new GoogleGenAI({ apiKey }));
 
-    // Format classification results for the prompt
+    
     const formattedResults = formatResults(classificationResults);
     const formattedProfileResults = profileImageBuffer ? formatResults(profileClassificationResults) : null;
 
@@ -88,7 +71,7 @@ export async function interpretWithGemini(
         }
       }
     } else {
-      // Standard / fallback image
+      
       if (imageBuffer) {
         parts.push({
           inlineData: {
@@ -98,7 +81,7 @@ export async function interpretWithGemini(
         });
       }
 
-      // If profile view is provided, add it as a second image part
+      
       if (profileImageBuffer) {
         parts.push({
           inlineData: {
@@ -109,9 +92,11 @@ export async function interpretWithGemini(
       }
     }
 
-    let response;
-    let selectedModel = "gemini-2.5-flash";
-    let modelLabel = "Gemini 2.5 Flash";
+    const candidateModels = [
+      { id: "gemini-3.6-flash", label: "Gemini 3.6 Flash" },
+      { id: "gemini-2.5-flash", label: "Gemini 2.5 Flash" },
+      { id: "gemini-2.0-flash", label: "Gemini 2.0 Flash" },
+    ];
 
     const retryOnRateLimit = async (fn, maxRetries = 3, baseDelay = 1500) => {
       let attempt = 0;
@@ -156,27 +141,48 @@ export async function interpretWithGemini(
       });
     };
 
-    try {
-      console.log(`[Gemini] Attempting primary model: ${selectedModel}...`);
-      response = await retryOnRateLimit(() => generate(selectedModel), 3, 1500);
-    } catch (primaryErr) {
-      const errStr = (primaryErr.message || "").toLowerCase();
-      const isUnavailable = errStr.includes("503") || errStr.includes("unavailable") || errStr.includes("demand") || errStr.includes("limit") || errStr.includes("overloaded") || errStr.includes("exhausted");
-      
-      if (isUnavailable) {
-        selectedModel = "gemini-2.0-flash";
-        modelLabel = "Gemini 2.0 Flash";
-        console.warn(`[Gemini] Primary model ${primaryErr.message.substring(0, 40)}... unavailable. Retrying with fallback: ${selectedModel}...`);
-        
-        try {
-          response = await retryOnRateLimit(() => generate(selectedModel), 3, 1500);
-        } catch (secondaryErr) {
-          // If fallback model also fails, throw it instead of calling unsupported gemini-1.5-flash
-          throw secondaryErr;
+    let response;
+    let selectedModel = candidateModels[0].id;
+    let modelLabel = candidateModels[0].label;
+    let lastError = null;
+
+    for (const cand of candidateModels) {
+      try {
+        selectedModel = cand.id;
+        modelLabel = cand.label;
+        console.log(`[Gemini] Attempting model: ${selectedModel}...`);
+        response = await retryOnRateLimit(() => generate(selectedModel), 2, 1000);
+        lastError = null;
+        break;
+      } catch (err) {
+        lastError = err;
+        const errStr = (err.message || "").toLowerCase();
+        const code = err.code || err.status;
+        const isFallback = 
+          errStr.includes("404") ||
+          errStr.includes("not found") ||
+          errStr.includes("no longer available") ||
+          errStr.includes("not supported") ||
+          errStr.includes("unsupported") ||
+          errStr.includes("is not available") ||
+          errStr.includes("503") ||
+          errStr.includes("unavailable") ||
+          errStr.includes("demand") ||
+          errStr.includes("overloaded") ||
+          errStr.includes("exhausted") ||
+          code === 404 ||
+          code === 503;
+
+        if (isFallback) {
+          console.warn(`[Gemini] Model ${cand.id} failed (${err.message.substring(0, 80)}...). Trying fallback model...`);
+          continue;
         }
-      } else {
-        throw primaryErr;
+        throw err;
       }
+    }
+
+    if (lastError && !response) {
+      throw lastError;
     }
 
     const interpretation = response.text || response.candidates?.[0]?.content?.parts?.[0]?.text || "";
@@ -218,11 +224,11 @@ export async function interpretWithGemini(
         }
       }
     } catch (e) {
-      // Use original message if parsing failed
+      
     }
 
     return {
-      model: "Gemini 2.5 Flash",
+      model: "Gemini 3.6 Flash",
       interpretation: null,
       latency_ms: latency,
       status: "error",
@@ -231,9 +237,7 @@ export async function interpretWithGemini(
   }
 }
 
-/**
- * Format classification results into a readable string for the prompt.
- */
+
 function formatResults(classificationResults) {
   if (!classificationResults) {
     return "Classification results unavailable.";
@@ -254,9 +258,7 @@ function formatResults(classificationResults) {
   return lines.join("\n");
 }
 
-/**
- * Build the Gemini prompt for medical image interpretation.
- */
+
 function buildPrompt(formattedResults, dicomMetadata, formattedProfileResults = null, profileDicomMetadata = null, clinicalContext = null, slices = null) {
   const disclaimer = "You are a medical imaging AI research assistant. You are analyzing medical images alongside zero-shot classification results from an AI model (BiomedCLIP).\n\nIMPORTANT: This is for RESEARCH PURPOSES ONLY. Do NOT provide clinical diagnoses or treatment recommendations.\n";
   let prompt = disclaimer;
@@ -277,7 +279,7 @@ function buildPrompt(formattedResults, dicomMetadata, formattedProfileResults = 
       "\nThere are TWO views provided for this patient:\n1. **Frontal View (Face)** - First image attached\n2. **Lateral View (Profil)** - Second image attached\n";
   }
 
-  // Clinical Context section (Axe 1)
+  
   if (clinicalContext && Object.keys(clinicalContext).length > 0) {
     prompt += `\n## Patient Clinical Context (Dossier Patient - FHIR format)\n`;
     if (clinicalContext.reasonForExam) prompt += `- Motif de l'examen : ${clinicalContext.reasonForExam}\n`;
@@ -308,7 +310,7 @@ function buildPrompt(formattedResults, dicomMetadata, formattedProfileResults = 
     }
   }
 
-  // DICOM Metadata
+  
   prompt += `\n## DICOM Metadata\n`;
   if (dicomMetadata && Object.keys(dicomMetadata).length > 0) {
     if (dicomMetadata.patientName) prompt += `- Patient Name (anonymized/present): ${dicomMetadata.patientName}\n`;
@@ -344,7 +346,7 @@ function buildPrompt(formattedResults, dicomMetadata, formattedProfileResults = 
   } else {
     prompt += `\n## Frontal View (Face) Classification Results\n${formattedResults}\n`;
 
-    // Profile View section
+    
     if (formattedProfileResults) {
       prompt += `\n## Lateral View (Profil) DICOM Metadata\n`;
       if (profileDicomMetadata && Object.keys(profileDicomMetadata).length > 0) {

@@ -57,14 +57,14 @@ function runGenerator() {
   const staticKeys = [];
   const NUM_LAYERS = 5;
 
-  // 1. Derive 5 static NIST P-256 keypairs deterministically from fingerprint
+  
   for (let i = 0; i < NUM_LAYERS; i++) {
     const context = `ABOUT:ECC:LAYER:${i}:PRIME256V1`;
     const seedMaterial = `${fingerprint}::${context}::STATIC_KEY_DERIVATION`;
     const seed = crypto.createHash("sha256").update(seedMaterial).digest();
     
     const privKeyBytes = Buffer.from(seed);
-    privKeyBytes[0] = 0; // ensure key < order of prime256v1
+    privKeyBytes[0] = 0; 
     if (privKeyBytes.every(b => b === 0)) {
       privKeyBytes[privKeyBytes.length - 1] = 1;
     }
@@ -78,25 +78,25 @@ function runGenerator() {
     });
   }
 
-  // 2. Perform cascade encryption (inside out: layer 0 to 4)
+  
   let currentData = Buffer.from(ABOUT_MANIFESTO, "utf-8");
 
   for (let i = 0; i < NUM_LAYERS; i++) {
     const staticPub = Buffer.from(staticKeys[i].public, "hex");
 
-    // Generate ephemeral ECDH keypair
+    
     const ephemeral = crypto.createECDH("prime256v1");
     ephemeral.generateKeys();
 
-    // Compute shared secret
+    
     const sharedSecret = ephemeral.computeSecret(staticPub);
 
-    // Derive AES key
+    
     const salt = crypto.randomBytes(32);
     const info = Buffer.from(`ABOUT:ECC:LAYER:${i}`);
     const aesKey = crypto.hkdfSync("sha256", sharedSecret, salt, info, 32);
 
-    // Encrypt current data with AES-256-GCM
+    
     const iv = crypto.randomBytes(12);
     const cipher = crypto.createCipheriv("aes-256-gcm", aesKey, iv);
     const ciphertext = Buffer.concat([cipher.update(currentData), cipher.final()]);
@@ -115,7 +115,7 @@ function runGenerator() {
 
   const finalCiphertextBase64 = currentData.toString("base64");
 
-  // 3. Generate the JS content for aboutManifesto.js
+  
   const sourceCode = `/**
  * MedVision — About Manifesto (Encrypted Source v1)
  * 

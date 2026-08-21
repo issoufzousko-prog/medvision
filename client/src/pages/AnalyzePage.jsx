@@ -1,7 +1,4 @@
-/**
- * MedVision — Analyze Page
- * Main page: image upload, modality classification, model configuration, dual-view analysis results.
- */
+
 
 import React, { useState, useCallback, useRef, useEffect } from "react";
 import daikon from "daikon";
@@ -82,7 +79,7 @@ function formatDicomDate(dateStr) {
 }
 
 function AnalyzePage({ health }) {
-  // State
+  
   const [imageFile, setImageFile] = useState(null);
   const [imagePreview, setImagePreview] = useState(null);
   const [generatedLabels, setGeneratedLabels] = useState([]);
@@ -92,9 +89,9 @@ function AnalyzePage({ health }) {
   const [error, setError] = useState(null);
   const [zoom, setZoom] = useState(1);
   const [selectedSliceTab, setSelectedSliceTab] = useState(-1);
-  const [activeSliceWindow, setActiveSliceWindow] = useState("mediastinum"); // "mediastinum", "lung", "bone", "default"
+  const [activeSliceWindow, setActiveSliceWindow] = useState("mediastinum"); 
 
-  // Dual-view states
+  
   const [profileFile, setProfileFile] = useState(null);
   const [profilePreview, setProfilePreview] = useState(null);
   const [zoomProfile, setZoomProfile] = useState(1);
@@ -102,10 +99,10 @@ function AnalyzePage({ health }) {
   const [preAnalysisResult, setPreAnalysisResult] = useState(null);
   const [showProfileAlert, setShowProfileAlert] = useState(false);
   
-  // Full-screen maximize state
+  
   const [maximizedImage, setMaximizedImage] = useState(null);
 
-  // Quota states
+  
   const [quota, setQuota] = useState({
     limitRPM: 15,
     usedRPM: 0,
@@ -120,7 +117,7 @@ function AnalyzePage({ health }) {
   const [blockCountdown, setBlockCountdown] = useState(0);
   const [showBlockOverlay, setShowBlockOverlay] = useState(true);
 
-  // Clinical Context state (Axe 1)
+  
   const [clinicalContext, setClinicalContext] = useState({
     patientId: "",
     smokingStatus: false,
@@ -169,7 +166,7 @@ function AnalyzePage({ health }) {
     }
   }, [newLabelInput, generatedLabels]);
 
-  // Auto-populate default 5 spaced slice indices on load
+  
   useEffect(() => {
     if (loadedFaceSlices && loadedFaceSlices.length > 1) {
       const numSlicesCount = 5;
@@ -192,7 +189,7 @@ function AnalyzePage({ health }) {
     }
   }, [loadedFaceSlices]);
 
-  // Debounced patient history loader
+  
   useEffect(() => {
     const pid = clinicalContext.patientId?.trim();
     if (!pid) {
@@ -210,7 +207,7 @@ function AnalyzePage({ health }) {
       } finally {
         setLoadingHistory(false);
       }
-    }, 600); // 600ms debounce
+    }, 600); 
 
     return () => clearTimeout(delayDebounce);
   }, [clinicalContext.patientId]);
@@ -230,14 +227,14 @@ function AnalyzePage({ health }) {
     }
   }, []);
 
-  // Poll Gemini quota status every 15 seconds
+  
   useEffect(() => {
     fetchQuota();
     const interval = setInterval(fetchQuota, 15000);
     return () => clearInterval(interval);
   }, [fetchQuota]);
 
-  // Tick block countdown every second if blocked
+  
   useEffect(() => {
     if (!quota.isBlocked || blockCountdown <= 0) return;
 
@@ -255,7 +252,7 @@ function AnalyzePage({ health }) {
     return () => clearInterval(timer);
   }, [quota.isBlocked, blockCountdown, fetchQuota]);
 
-  // Reset overlay showing status when quota becomes blocked
+  
   useEffect(() => {
     if (quota.isBlocked) {
       setShowBlockOverlay(true);
@@ -274,7 +271,7 @@ function AnalyzePage({ health }) {
     ].join(" ");
   };
 
-  // Canvas refs for client-side rendering
+  
   const dwvFaceAppRef = useRef(null);
   const dwvProfileAppRef = useRef(null);
 
@@ -288,7 +285,7 @@ function AnalyzePage({ health }) {
   const isDicom = getIsDicom(imageFile);
   const isProfileDicom = getIsDicom(profileFile);
 
-  /* ── Image Handling ──────────────────────────────────────────────────── */
+  
   const handleImageSelect = useCallback(async (files) => {
     if (!files) return;
     if (quota.isBlocked) {
@@ -311,7 +308,7 @@ function AnalyzePage({ health }) {
     setError(null);
     setZoom(1);
     
-    // Reset profile file
+    
     setProfileFile(null);
     setProfilePreview(null);
     setZoomProfile(1);
@@ -327,19 +324,19 @@ function AnalyzePage({ health }) {
       reader.readAsDataURL(firstFile);
     }
 
-    // Trigger intelligent pre-analysis (we send the first file for pre-analysis)
+    
     setPreAnalyzing(true);
     try {
       const classification = await preAnalyzeImage(firstFile);
       setPreAnalysisResult(classification);
       setGeneratedLabels(classification.labels || []);
       
-      // If it is a frontal chest X-ray, recommend uploading profile view
+      
       if (classification.modality === "chest_xray" && classification.view === "frontal") {
         setShowProfileAlert(true);
       }
 
-      // Auto-populate Patient ID and Contrast Agent if read from DICOM
+      
       if (classification.dicom) {
         setClinicalContext(c => {
           const update = { ...c };
@@ -433,7 +430,7 @@ function AnalyzePage({ health }) {
     });
   };
 
-  /* ── Analysis ───────────────────────────────────────────────────────── */
+  
   const handleAnalyze = async () => {
     if (!imageFile) return;
     if (quota.isBlocked) {
@@ -447,18 +444,18 @@ function AnalyzePage({ health }) {
     setSelectedSliceTab(-1);
 
     try {
-      // Determine labels using Gemini dynamically generated labels (with baseline fallback)
+      
       const labels = generatedLabels && generatedLabels.length > 0
         ? generatedLabels
-        : ["normal", "abnormal"];
+        : [];
 
-      // Setup images to send
+      
       let primaryImageToSend = Array.isArray(imageFile) ? imageFile[0] : imageFile;
       let profileImageToSend = Array.isArray(profileFile) ? profileFile[0] : profileFile;
       let rawDicomToSend = null;
       let rawDicomProfileToSend = null;
 
-      // Capture face canvas if it's a DICOM
+      
       if (isDicom) {
         const canvas = document.querySelector("#dwv-face-canvas");
         if (canvas) {
@@ -468,7 +465,7 @@ function AnalyzePage({ health }) {
         rawDicomToSend = Array.isArray(imageFile) ? imageFile : [imageFile];
       }
 
-      // Capture profile canvas if it's a DICOM
+      
       if (isProfileDicom) {
         const canvas = document.querySelector("#dwv-profile-canvas");
         if (canvas) {
@@ -500,7 +497,7 @@ function AnalyzePage({ health }) {
         setProfilePreview(result.convertedProfileImage);
       }
 
-      // Refresh history immediately with new analysis
+      
       const finalPatientId = result.patientId || clinicalContext.patientId;
       if (finalPatientId) {
         try {
@@ -519,10 +516,10 @@ function AnalyzePage({ health }) {
     }
   };
 
-  /* ── Render ──────────────────────────────────────────────────────────── */
+  
   return (
     <div>
-      {/* Page Header */}
+      {}
       <div className="mv-page-header">
         <h1 className="mv-page-header__title">Analyse d'Image Médicale</h1>
         <p className="mv-page-header__subtitle">
@@ -531,7 +528,7 @@ function AnalyzePage({ health }) {
         </p>
       </div>
 
-      {/* Service Status */}
+      {}
       <div className="mv-services-bar">
         <ServiceBadge
           name="Backend"
@@ -565,7 +562,7 @@ function AnalyzePage({ health }) {
         </div>
       </div>
 
-      {/* Upload Zone */}
+      {}
       {!imagePreview ? (
         <div className="mv-upload-zone" style={{ cursor: "default" }}>
           <FileUploaderDropContainer
@@ -625,9 +622,9 @@ function AnalyzePage({ health }) {
         </div>
       ) : (
         <div className="mv-analysis-grid mv-animate-in">
-          {/* Left Column: Image + Controls */}
+          {}
           <div className="mv-analysis-left">
-            {/* Image Viewer Card */}
+            {}
             <div className="mv-card">
               <div className="mv-card__header">
                 <span className="mv-card__title" style={{ display: "flex", alignItems: "center", gap: "8px" }}>
@@ -644,10 +641,10 @@ function AnalyzePage({ health }) {
                 />
               </div>
               
-              {/* Adaptive Grid Layout */}
+              {}
               <div className={`mv-image-grid ${profilePreview ? "mv-image-grid--dual" : "mv-image-grid--single"}`}>
                 
-                {/* Frontal view (Face) */}
+                {}
                 <div className="mv-image-container">
                   <div className="mv-image-title">
                     VUE DE FACE (FRONTAL)
@@ -750,7 +747,7 @@ function AnalyzePage({ health }) {
                   )}
                 </div>
 
-                {/* Lateral view (Profil) */}
+                {}
                 {profilePreview && (
                   <div className="mv-image-container">
                     <div className="mv-image-title">
@@ -811,7 +808,7 @@ function AnalyzePage({ health }) {
               </div>
             </div>
 
-            {/* Pre-analysis indicators */}
+            {}
             {preAnalyzing && (
               <div className="mv-card mv-animate-in" style={{ padding: "1rem" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
@@ -832,7 +829,7 @@ function AnalyzePage({ health }) {
               </div>
             )}
 
-            {/* Profile view suggestion alert */}
+            {}
             {showProfileAlert && (
               <div
                 className="mv-profile-alert mv-animate-in"
@@ -869,7 +866,7 @@ function AnalyzePage({ health }) {
               </div>
             )}
 
-            {/* Hidden input for profile file */}
+            {}
             <input
               ref={profileInputRef}
               type="file"
@@ -892,7 +889,7 @@ function AnalyzePage({ health }) {
               }}
             />
 
-            {/* Labels de classification Card */}
+            {}
             <div className="mv-card mv-animate-in" style={{ padding: "1rem" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.75rem" }}>
                 <span style={{ fontSize: "0.875rem", fontWeight: 600, color: "#f4f4f4", display: "flex", alignItems: "center", gap: "8px" }}>
@@ -923,7 +920,7 @@ function AnalyzePage({ health }) {
                 </div>
               )}
 
-              {/* Add Custom Label Input */}
+              {}
               <div style={{ display: "flex", gap: "8px" }}>
                 <TextInput
                   id="customLabelInput"
@@ -951,7 +948,7 @@ function AnalyzePage({ health }) {
               </div>
             </div>
 
-            {/* Patient Clinical Context Form Card */}
+            {}
             <div className="mv-card mv-animate-in" style={{ padding: "1.25rem" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "1rem", borderBottom: "1px solid rgba(255, 255, 255, 0.05)", paddingBottom: "8px" }}>
                 <Report size={18} style={{ fill: "var(--mv-accent-blue)" }} />
@@ -1082,7 +1079,7 @@ function AnalyzePage({ health }) {
               </Form>
             </div>
 
-            {/* Analyze Button */}
+            {}
             <Button
               kind="primary"
               size="lg"
@@ -1095,9 +1092,9 @@ function AnalyzePage({ health }) {
             </Button>
           </div>
 
-          {/* Right Column: Results */}
+          {}
           <div className="mv-analysis-right">
-            {/* Loading State */}
+            {}
             {loading && (
               <div className="mv-card mv-animate-in">
                 <div style={{ textAlign: "center", padding: "2rem 0" }}>
@@ -1126,7 +1123,7 @@ function AnalyzePage({ health }) {
               </div>
             )}
 
-            {/* Error */}
+            {}
             {error && (
               <InlineNotification
                 kind="error"
@@ -1139,10 +1136,10 @@ function AnalyzePage({ health }) {
               />
             )}
 
-            {/* Results */}
+            {}
             {results && (
               <>
-                {/* Cached Notice */}
+                {}
                 {results.cached && (
                   <InlineNotification
                     kind="info"
@@ -1154,7 +1151,7 @@ function AnalyzePage({ health }) {
                   />
                 )}
 
-                {/* DICOM Metadata with Collapsible Accordion */}
+                {}
                 {results.image?.dicom && (
                   <div className="mv-card mv-animate-in">
                     <div className="mv-card__header">
@@ -1189,7 +1186,7 @@ function AnalyzePage({ health }) {
                             marginTop: "1rem"
                           }}
                         >
-                          {/* Face view Metadata */}
+                          {}
                           <div style={{ flex: 1 }}>
                             {results.profileImage?.dicom && (
                               <div style={{ fontSize: "0.75rem", color: "#a8a8a8", marginBottom: "8px", fontWeight: "bold" }}>
@@ -1208,7 +1205,7 @@ function AnalyzePage({ health }) {
                             </StructuredListWrapper>
                           </div>
 
-                          {/* Profile view Metadata */}
+                          {}
                           {results.profileImage?.dicom && (
                             <div style={{ flex: 1, borderLeft: "1px solid #3d3d3d", paddingLeft: "24px" }}>
                               <div style={{ fontSize: "0.75rem", color: "#a8a8a8", marginBottom: "8px", fontWeight: "bold" }}>
@@ -1232,7 +1229,7 @@ function AnalyzePage({ health }) {
                   </div>
                 )}
 
-                {/* Summary */}
+                {}
                 {results.summary && results.summary.top_prediction && (
                   <div className="mv-card mv-animate-in">
                     <div className="mv-card__header">
@@ -1259,7 +1256,7 @@ function AnalyzePage({ health }) {
                   </div>
                 )}
 
-                {/* BiomedCLIP Results */}
+                {}
                 {(results.classification?.biomedclip?.status === "success" || results.classification?.biomedclip?.status === "partial_success") && (
                   <div className="mv-card mv-animate-in" style={{ animationDelay: "100ms" }}>
                     <div className="mv-card__header">
@@ -1275,7 +1272,7 @@ function AnalyzePage({ health }) {
                     
                     {results.classification.biomedclip.slices && results.classification.biomedclip.slices.length > 1 ? (
                       <div className="mv-multislice-container">
-                        {/* Tabs selector */}
+                        {}
                         <div className="mv-multislice-tabs" style={{ display: "flex", gap: "8px", marginBottom: "1rem", overflowX: "auto", paddingBottom: "4px" }}>
                           <button
                             type="button"
@@ -1319,7 +1316,7 @@ function AnalyzePage({ health }) {
                         </div>
 
                         {selectedSliceTab === -1 ? (
-                          /* Synthèse view: Show Max and Mean side-by-side */
+                          
                           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "24px" }}>
                             <div>
                               <div style={{ fontSize: "0.75rem", color: "#a8a8a8", marginBottom: "8px", fontWeight: "bold" }}>
@@ -1359,9 +1356,9 @@ function AnalyzePage({ health }) {
                             </div>
                           </div>
                         ) : (
-                          /* Detailed slice view: Show slice image + its predictions */
+                          
                           <div style={{ display: "grid", gridTemplateColumns: "1fr 1.2fr", gap: "24px", alignItems: "start" }}>
-                            {/* Slice Image Preview */}
+                            {}
                             <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
                               {results.classification.biomedclip.slices[selectedSliceTab].windows && (
                                 <div style={{ display: "flex", gap: "4px", justifyContent: "center", marginBottom: "4px", background: "rgba(255,255,255,0.03)", padding: "4px", borderRadius: "6px" }}>
@@ -1428,7 +1425,7 @@ function AnalyzePage({ health }) {
                               </span>
                             </div>
 
-                            {/* Slice Predictions */}
+                            {}
                             <div>
                               <div style={{ fontSize: "0.75rem", color: "#a8a8a8", marginBottom: "8px", fontWeight: "bold" }}>
                                 CLASSIFICATION DE LA COUPE {results.classification.biomedclip.slices[selectedSliceTab].percent}%
@@ -1468,7 +1465,7 @@ function AnalyzePage({ health }) {
                           flexDirection: results.classification.biomedclip_profile ? "row" : "column" 
                         }}
                       >
-                        {/* Face predictions */}
+                        {}
                         <div style={{ flex: 1 }}>
                           {results.classification.biomedclip_profile && (
                             <div style={{ fontSize: "0.75rem", color: "#a8a8a8", marginBottom: "8px", fontWeight: "bold" }}>
@@ -1488,7 +1485,7 @@ function AnalyzePage({ health }) {
                           ))}
                         </div>
 
-                        {/* Profile predictions */}
+                        {}
                         {results.classification.biomedclip_profile?.status === "success" && (
                           <div style={{ flex: 1, borderLeft: "1px solid #3d3d3d", paddingLeft: "24px" }}>
                             <div style={{ fontSize: "0.75rem", color: "#a8a8a8", marginBottom: "8px", fontWeight: "bold" }}>
@@ -1514,7 +1511,7 @@ function AnalyzePage({ health }) {
                   </div>
                 )}
 
-                {/* BiomedCLIP Errors */}
+                {}
                 {results.classification?.biomedclip?.status === "error" && (
                   <InlineNotification
                     kind="warning"
@@ -1534,7 +1531,7 @@ function AnalyzePage({ health }) {
                   />
                 )}
 
-                {/* Historical Tracking & Timeline */}
+                {}
                 {patientHistory.length > 0 && (
                   <div className="mv-card mv-animate-in" style={{ animationDelay: "150ms" }}>
                     <div className="mv-card__header">
@@ -1550,7 +1547,7 @@ function AnalyzePage({ health }) {
                         const isCurrent = results && scan.id === results.id;
                         const prevScan = idx > 0 ? patientHistory[idx - 1] : null;
                         
-                        // Calculate deltas if there is a previous scan
+                        
                         const deltas = [];
                         if (prevScan) {
                           const currentScores = scan.scores || {};
@@ -1561,7 +1558,7 @@ function AnalyzePage({ health }) {
                             const preVal = prevScores[label];
                             if (preVal !== undefined) {
                               const diff = curVal - preVal;
-                              // Show changes >= 1%
+                              
                               if (Math.abs(diff) >= 0.01) {
                                 let type = "neutral";
                                 let labelText = "";
@@ -1599,7 +1596,7 @@ function AnalyzePage({ health }) {
                             }
                           });
                           
-                          // Sort deltas by change magnitude
+                          
                           deltas.sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff));
                         }
 
@@ -1645,7 +1642,7 @@ function AnalyzePage({ health }) {
                                   </div>
                                 )}
 
-                                {/* Deltas Comparison */}
+                                {}
                                 {deltas.length > 0 && (
                                   <div className="mv-timeline-deltas">
                                     <div className="mv-deltas-title">Évolution par rapport à l'examen précédent :</div>
@@ -1693,7 +1690,7 @@ function AnalyzePage({ health }) {
                   </div>
                 )}
 
-                {/* Gemini Interpretation */}
+                {}
                 {results.interpretation?.status === "success" && (
                   <div className="mv-card mv-animate-in" style={{ animationDelay: "200ms" }}>
                     <div className="mv-card__header">
@@ -1711,7 +1708,7 @@ function AnalyzePage({ health }) {
                   </div>
                 )}
 
-                {/* Gemini Error */}
+                {}
                 {results.interpretation?.status === "error" && (
                   <InlineNotification
                     kind="warning"
@@ -1722,13 +1719,13 @@ function AnalyzePage({ health }) {
                   />
                 )}
 
-                {/* Disclaimer */}
+                {}
                 <div className="mv-disclaimer mv-animate-in" style={{ animationDelay: "300ms", display: "flex", alignItems: "flex-start", gap: "8px" }}>
                   <Warning size={16} className="mv-disclaimer__icon" style={{ fill: "var(--mv-accent-orange)", flexShrink: 0, marginTop: "2px" }} />
                   <span>{results.disclaimer}</span>
                 </div>
 
-                {/* Performance */}
+                {}
                 <div
                   className="mv-animate-in"
                   style={{
@@ -1751,7 +1748,7 @@ function AnalyzePage({ health }) {
               </>
             )}
 
-            {/* Empty state (no analysis yet) */}
+            {}
             {!loading && !results && !error && (
               <div className="mv-card" style={{ textAlign: "center", padding: "3rem 1rem", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
                 <Search size={32} style={{ marginBottom: "1rem", opacity: 0.4 }} />
@@ -1764,7 +1761,7 @@ function AnalyzePage({ health }) {
         </div>
       )}
 
-      {/* Full-screen Maximize Image Overlay */}
+      {}
       {maximizedImage && (
         <div className="mv-maximize-overlay" onClick={() => setMaximizedImage(null)}>
           <div className="mv-maximize-overlay__close">
@@ -1786,7 +1783,7 @@ function AnalyzePage({ health }) {
         </div>
       )}
 
-      {/* Gemini Quota Block Overlay */}
+      {}
       {quota.isBlocked && showBlockOverlay && (
         <div className="mv-quota-blocker-overlay" onClick={() => setShowBlockOverlay(false)}>
           <div className="mv-quota-blocker-card" onClick={(e) => e.stopPropagation()}>
@@ -1820,7 +1817,7 @@ function ServiceBadge({ name, status }) {
   );
 }
 
-/* ── Interactive DICOM Viewer Component (Daikon JS + Canvas) ─────────────── */
+
 function DicomViewer({ 
   file, 
   id, 
@@ -1851,19 +1848,19 @@ function DicomViewer({
   
   const [activeTool, setActiveTool] = useState("WindowLevel");
   const [isPlaying, setIsPlaying] = useState(false);
-  const [cineSpeed, setCineSpeed] = useState(80); // ms per slice
+  const [cineSpeed, setCineSpeed] = useState(80); 
   const [showPatientData, setShowPatientData] = useState(true);
   const [demoPhase, setDemoPhase] = useState(null);
   
   const startSliceSetRef = useRef(false);
-  const directionRef = useRef(1); // 1 = down, -1 = up
+  const directionRef = useRef(1); 
   const dragStartRef = useRef({ x: 0, y: 0 });
   const startWindowInfoRef = useRef({ width: 400, center: 40 });
   const startPanRef = useRef({ x: 0, y: 0 });
   const startSliceIndexRef = useRef(0);
   const isDraggingRef = useRef(false);
 
-  // Expose mock app object for refs tracking in parent
+  
   useEffect(() => {
     appRef.current = {
       reset: () => {},
@@ -1871,7 +1868,7 @@ function DicomViewer({
     };
   }, [appRef]);
 
-  // Load and parse DICOM files via FileReader + Daikon
+  
   useEffect(() => {
     if (!file) return;
     
@@ -1983,7 +1980,7 @@ function DicomViewer({
           throw new Error("Aucune coupe DICOM valide trouvée.");
         }
 
-        // Spatial sorting along physical Z-axis (sliceLocation or imagePosition[2])
+        
         const getSortVal = (s) => {
           if (s.sliceLocation !== null && s.sliceLocation !== undefined) return s.sliceLocation;
           return s.index;
@@ -1995,7 +1992,7 @@ function DicomViewer({
           onSlicesLoaded(loadedSlices);
         }
 
-        // Fetch default Window Width / Window Center from the first slice
+        
         const firstSlice = loadedSlices[0];
         let defaultWidth = 400;
         let defaultCenter = 40;
@@ -2036,7 +2033,7 @@ function DicomViewer({
           center: Math.round(wc),
         });
 
-        // Trigger automatic scroll sequence
+        
         if (loadedSlices.length > 1) {
           setDemoPhase(1);
         }
@@ -2047,14 +2044,14 @@ function DicomViewer({
       });
   }, [file]);
 
-  // Update active file reference for AI submit
+  
   useEffect(() => {
     if (slices.length > 0 && onActiveFileChange) {
       onActiveFileChange(slices[activeIndex]?.file || null);
     }
   }, [slices, activeIndex, onActiveFileChange]);
 
-  // Video-matched scrolling animation sequence (Descent -> Fast Ascent -> Slow Descent -> Stop)
+  
   useEffect(() => {
     if (!demoPhase || slices.length <= 1) return;
 
@@ -2071,9 +2068,9 @@ function DicomViewer({
     }
 
     let speed = 80;
-    if (demoPhase === 1) speed = 80;      // Descent: Normal
-    else if (demoPhase === 2) speed = 30;      // Fast Ascent
-    else if (demoPhase === 3) speed = 150;     // Slow Descent
+    if (demoPhase === 1) speed = 80;      
+    else if (demoPhase === 2) speed = 30;      
+    else if (demoPhase === 3) speed = 150;     
 
     const interval = setInterval(() => {
       setActiveIndex((curr) => {
@@ -2107,7 +2104,7 @@ function DicomViewer({
     return () => clearInterval(interval);
   }, [demoPhase, slices.length]);
 
-  // Cine Loop continuous playback
+  
   useEffect(() => {
     if (!isPlaying || slices.length <= 1 || demoPhase) return;
 
@@ -2128,7 +2125,7 @@ function DicomViewer({
     return () => clearInterval(interval);
   }, [isPlaying, cineSpeed, slices.length, demoPhase]);
 
-  // Key event listeners (Spacebar play/pause)
+  
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.code === "Space") {
@@ -2143,14 +2140,14 @@ function DicomViewer({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  // Pause playback if AI analysis is running
+  
   useEffect(() => {
     if (parentLoading) {
       setIsPlaying(false);
     }
   }, [parentLoading]);
 
-  // HTML5 Canvas draw effect with try/catch bounds
+  
   useEffect(() => {
     try {
       const canvas = canvasRef.current;
@@ -2228,7 +2225,7 @@ function DicomViewer({
     }
   }, [slices, activeIndex, windowInfo, zoom, pan]);
 
-  // Interactive mouse / drag events
+  
   const handleInteraction = () => {
     setIsPlaying(false);
     setDemoPhase(null);
@@ -2305,7 +2302,7 @@ function DicomViewer({
         return val;
       }
     } catch {
-      // Ignore
+      
     }
     return null;
   }, [activeSlice]);
@@ -2361,7 +2358,7 @@ function DicomViewer({
 
   return (
     <div className="mv-dicom-viewer-wrapper" style={{ width: "100%", display: "flex", flexDirection: "column", gap: "10px" }}>
-      {/* Interactive Controls Toolbar */}
+      {}
       <div className="mv-dicom-viewer-toolbar" style={{ display: "flex", gap: "8px", flexWrap: "wrap", justifyContent: "center", alignItems: "center" }}>
         <button
           type="button"
@@ -2423,7 +2420,7 @@ function DicomViewer({
           </button>
         )}
 
-        {/* Auto Cine Loop Play/Pause */}
+        {}
         {slices.length > 1 && (
           <button
             type="button"
@@ -2449,7 +2446,7 @@ function DicomViewer({
           </button>
         )}
 
-        {/* Cine Loop Speed Selectors */}
+        {}
         {slices.length > 1 && (
           <div style={{ display: "flex", gap: "2px", background: "rgba(255,255,255,0.03)", borderRadius: "4px", padding: "2px", border: "1px solid rgba(255,255,255,0.06)" }}>
             <button
@@ -2506,7 +2503,7 @@ function DicomViewer({
           </div>
         )}
 
-        {/* GDPR Privacy Anonymization Toggle */}
+        {}
         <button
           type="button"
           onClick={() => setShowPatientData(s => !s)}
@@ -2531,7 +2528,7 @@ function DicomViewer({
           <span>{showPatientData ? "Patient" : "Anonymisé"}</span>
         </button>
 
-        {/* Manual Slice Selection Toggle */}
+        {}
         {slices.length > 1 && (
           <button
             type="button"
@@ -2560,14 +2557,14 @@ function DicomViewer({
         )}
       </div>
 
-      {/* Windows presets */}
+      {}
       <div className="mv-dicom-viewer-presets" style={{ display: "flex", gap: "6px", justifyContent: "center" }}>
         <button type="button" className="mv-preset-chip" style={{ fontSize: "0.7rem", padding: "2px 8px", background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", color: "#c6c6c6", borderRadius: "10px", cursor: "pointer" }} onClick={() => applyPreset(1500, -600)}>Poumon</button>
         <button type="button" className="mv-preset-chip" style={{ fontSize: "0.7rem", padding: "2px 8px", background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", color: "#c6c6c6", borderRadius: "10px", cursor: "pointer" }} onClick={() => applyPreset(350, 50)}>Médiastin</button>
         <button type="button" className="mv-preset-chip" style={{ fontSize: "0.7rem", padding: "2px 8px", background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", color: "#c6c6c6", borderRadius: "10px", cursor: "pointer" }} onClick={() => applyPreset(2000, 350)}>Os</button>
       </div>
 
-      {/* Canvas Container & Overlays */}
+      {}
       <div 
         ref={containerRef}
         style={{ position: "relative", width: "100%", height: "350px", overflow: "hidden", borderRadius: "4px", background: "#000", border: "1px solid rgba(255,255,255,0.05)" }}
@@ -2583,7 +2580,7 @@ function DicomViewer({
           style={{ display: "block", width: "100%", height: "100%" }} 
         />
 
-        {/* 4-Corner Clinical PACS Overlay */}
+        {}
         <div className="mv-dicom-overlay" style={{
           position: "absolute",
           top: 0,
@@ -2601,9 +2598,9 @@ function DicomViewer({
           textShadow: "1px 1px 2px #000",
           zIndex: 5
         }}>
-          {/* Top Row */}
+          {}
           <div style={{ display: "flex", justifyContent: "space-between", width: "100%" }}>
-            {/* Top Left: Patient Info */}
+            {}
             <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start" }}>
               <span>Pat: {showPatientData ? (metadata?.patientName || safeGet("getPatientName") || "Anonymisé") : "[MASQUÉ]"}</span>
               <span>ID: {showPatientData ? (metadata?.patientId || safeGet("getPatientID") || "Inconnu") : "[MASQUÉ]"}</span>
@@ -2611,7 +2608,7 @@ function DicomViewer({
                 <span>Né le: {showPatientData ? formatDicomDate(metadata?.patientBirthDate || safeGet("getPatientBirthDate") || safeGet("getPatientBirthdate")) : "[MASQUÉ]"}</span>
               )}
             </div>
-            {/* Top Right: Study Info */}
+            {}
             <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
               <span>{metadata?.modality || safeGet("getModality") || "CT"}</span>
               {(metadata?.studyDate || safeGet("getStudyDate")) && <span>Date: {formatDicomDate(metadata?.studyDate || safeGet("getStudyDate"))}</span>}
@@ -2623,13 +2620,13 @@ function DicomViewer({
             </div>
           </div>
 
-          {/* Bottom Row */}
+          {}
           <div style={{ display: "flex", justifyContent: "space-between", width: "100%" }}>
-            {/* Bottom Left: Windowing Info */}
+            {}
             <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start" }}>
               <span>WL: {windowInfo.center} / WW: {windowInfo.width}</span>
             </div>
-            {/* Bottom Right: Slice Info */}
+            {}
             <div style={{ display: "flex", justifyContent: "space-between", width: "100%" }}>
               <span>Im: {activeIndex + 1} / {slices.length || 1}</span>
               {slicePosVal !== null && slicePosVal !== undefined && (
@@ -2643,7 +2640,7 @@ function DicomViewer({
         </div>
       </div>
 
-      {/* Slices & Window Level Status details underneath */}
+      {}
       <div style={{ display: "flex", justifyContent: "space-between", padding: "0 4px", fontSize: "0.725rem", color: "#8d8d8d" }}>
         <span>WL: {windowInfo.center} / WW: {windowInfo.width}</span>
         {slices.length > 1 && (

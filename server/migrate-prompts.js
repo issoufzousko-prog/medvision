@@ -1,8 +1,4 @@
-/**
- * MedVision — AI Prompt & Secure Routing Migration Script
- * Merges the existing vault secrets with the new prompt and routing configurations,
- * then encrypts them back using the host machine's hardware fingerprint.
- */
+
 
 import { vault } from "./services/vault.js";
 import { encrypt } from "./services/vault.js";
@@ -16,7 +12,7 @@ async function runMigration() {
   }
 
   try {
-    // 1. Initialize existing vault to read current secrets
+    
     console.log("[Migration] Initializing existing vault...");
     vault.initialize();
 
@@ -26,10 +22,10 @@ async function runMigration() {
     }
     console.log(`[Migration] Retrieved ${Object.keys(secrets).length} existing secrets successfully.`);
 
-    // 2. Define new prompt and routing secrets to append/update
+    
     console.log("[Migration] Merging new AI prompts and secure route maps...");
 
-    // Prompts
+    
     secrets.GEMINI_SYSTEM_INSTRUCTION = 
       "Vous êtes le Médecin Chef du service de radiologie et chercheur en imagerie médicale. Votre rôle est d'analyser de manière critique les coupes d'imagerie 3D fournies et de synthétiser les découvertes suspectes identifiées par le balayage automatisé BiomedCLIP. Vous agissez en tant que validateur clinique final : vous devez croiser les anomalies visuelles, les scores de classification du dictionnaire clinique étendu, et les paramètres d'injection de contraste avec le dossier patient FHIR (température, biologie CRP/WBC, antécédents). Rédigez un compte-déroulement diagnostique nuancé, précis et structuré, axé sur la gravité et l'orientation étiologique.";
 
@@ -48,7 +44,7 @@ async function runMigration() {
     secrets.GEMINI_PROMPT_FOOTER = 
       "\n\nFormattez votre rapport en markdown propre. Votre ton doit être purement médical, formel, descriptif et objectif (style compte-rendu de radiologie). Répondez en **Français**.";
 
-    // Endpoints
+    
     secrets.BIOMEDCLIP_CLASSIFY_ENDPOINT = "/call/classify";
     secrets.ROUTE_HANDSHAKE = "/api/handshake";
     secrets.ROUTE_HEALTH = "/api/health";
@@ -100,11 +96,11 @@ C'est là que le travail d'ingénierie dirigé par Zousko Nicanor prend tout son
 ### 8. Conclusion et Appel à la Collaboration Scientifique
 En fin de compte, MedVision prouve qu'un logiciel de recherche médicale peut être performant, hautement sécurisé et entièrement ouvert à la communauté mondiale. Zousko Nicanor et les développeurs du projet croient fermement que la collaboration désintéressée est le chemin le plus sûr vers le progrès technologique. Nous encourageons tous les étudiants, médecins et informaticiens à se joindre à cet effort d'évaluation académique afin de poser ensemble les bases d'une collaboration homme-machine harmonieuse, éthique et au bénéfice exclusif de la recherche médicale.`;
 
-    // 3. Re-encrypt everything back to vault.enc
+    
     console.log("[Migration] Re-encrypting vault with new configurations (100 ECC layers)...");
     encrypt(secrets);
 
-    // 4. Securely destroy secrets in memory
+    
     vault.destroy();
 
     console.log("\n[Succes] Migration completed successfully! vault.enc is fully updated.");

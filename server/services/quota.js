@@ -119,11 +119,11 @@ export function wrapGeminiClient(ai) {
                           err.code === 429 ||
                           err.status === "RESOURCE_EXHAUSTED";
       if (isRateLimit) {
-        let retryAfterMs = 60000; // default 1 minute (RPM limit)
+        let retryAfterMs = 60000; 
         
-        // Detect daily limits
+        
         if (errStr.includes("day") || errStr.includes("daily") || errStr.includes("per day") || errStr.includes("jour")) {
-          retryAfterMs = 24 * 60 * 60 * 1000; // 24 hours (RPD limit)
+          retryAfterMs = 24 * 60 * 60 * 1000; 
         } else {
           try {
             const delayMatch = err.message.match(/retry in ([\d\.]+)s/i);

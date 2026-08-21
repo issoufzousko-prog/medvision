@@ -1,7 +1,4 @@
-/**
- * MedVision — App Root
- * Main layout using Carbon Design System (g100 dark theme).
- */
+
 
 import React, { useState, useEffect } from "react";
 import {
@@ -30,7 +27,7 @@ function App() {
   const [aboutText, setAboutText] = useState("");
   const [loadingAbout, setLoadingAbout] = useState(false);
 
-  // Gemini API Key State
+  
   const [geminiKey, setGeminiKey] = useState(localStorage.getItem("medvision_gemini_key") || "");
   const [keyModalOpen, setKeyModalOpen] = useState(false);
   const [inputKey, setInputKey] = useState(localStorage.getItem("medvision_gemini_key") || "");
@@ -82,12 +79,12 @@ function App() {
   };
 
   useEffect(() => {
-    // Check backend health on mount
+    
     checkHealth()
       .then(setHealth)
       .catch(() => setHealth({ status: "offline" }));
 
-    // Refresh every 60s
+    
     const interval = setInterval(() => {
       checkHealth()
         .then(setHealth)

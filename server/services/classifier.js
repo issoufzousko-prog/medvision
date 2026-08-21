@@ -1,19 +1,9 @@
-/**
- * MedVision — Image Modality Classifier Service
- * Uses Gemini to determine the type of medical imaging before final analysis.
- */
+
 
 import { GoogleGenAI } from "@google/genai";
 import { wrapGeminiClient } from "./quota.js";
 
-/**
- * Classify the medical image modality and view.
- *
- * @param {Buffer} imageBuffer — Raw image buffer
- * @param {string} mimeType — Image MIME type (e.g. "image/png")
- * @param {string} apiKey — Google AI Studio API key
- * @returns {Promise<{modality: string, view: string, category: string, description: string}>}
- */
+
 export async function classifyModality(imageBuffer, mimeType, apiKey) {
   try {
     const ai = wrapGeminiClient(new GoogleGenAI({ apiKey }));
@@ -56,39 +46,15 @@ export async function classifyModality(imageBuffer, mimeType, apiKey) {
       }
     };
 
+    const candidateModels = ["gemini-3.6-flash", "gemini-2.5-flash", "gemini-2.0-flash"];
     let response;
-    let selectedModel = "gemini-2.5-flash";
+    let lastError = null;
 
-    try {
-      response = await retryOnRateLimit(() => 
-        ai.models.generateContent({
-          model: selectedModel,
-          contents: [
-            { text: prompt },
-            {
-              inlineData: {
-                mimeType: mimeType || "image/png",
-                data: base64Image,
-              },
-            },
-          ],
-          config: {
-            responseMimeType: "application/json",
-          },
-        }),
-        3,
-        1500
-      );
-    } catch (primaryErr) {
-      const errStr = (primaryErr.message || "").toLowerCase();
-      const isUnavailable = errStr.includes("503") || errStr.includes("unavailable") || errStr.includes("demand") || errStr.includes("overloaded") || errStr.includes("exhausted");
-      
-      if (isUnavailable) {
-        selectedModel = "gemini-2.0-flash";
-        console.warn(`[Classifier] Primary model ${selectedModel} unavailable due to overload/503. Retrying with fallback: ${selectedModel}...`);
+    for (const model of candidateModels) {
+      try {
         response = await retryOnRateLimit(() => 
           ai.models.generateContent({
-            model: selectedModel,
+            model: model,
             contents: [
               { text: prompt },
               {
@@ -102,12 +68,40 @@ export async function classifyModality(imageBuffer, mimeType, apiKey) {
               responseMimeType: "application/json",
             },
           }),
-          3,
-          1500
+          2,
+          1000
         );
-      } else {
-        throw primaryErr;
+        lastError = null;
+        break;
+      } catch (err) {
+        lastError = err;
+        const errStr = (err.message || "").toLowerCase();
+        const code = err.code || err.status;
+        const isFallback = 
+          errStr.includes("404") ||
+          errStr.includes("not found") ||
+          errStr.includes("no longer available") ||
+          errStr.includes("not supported") ||
+          errStr.includes("unsupported") ||
+          errStr.includes("is not available") ||
+          errStr.includes("503") ||
+          errStr.includes("unavailable") ||
+          errStr.includes("demand") ||
+          errStr.includes("overloaded") ||
+          errStr.includes("exhausted") ||
+          code === 404 ||
+          code === 503;
+
+        if (isFallback) {
+          console.warn(`[Classifier] Model ${model} failed (${err.message.substring(0, 60)}...). Trying fallback...`);
+          continue;
+        }
+        throw err;
       }
+    }
+
+    if (lastError && !response) {
+      throw lastError;
     }
 
     const text = response.text || response.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
@@ -136,13 +130,7 @@ export async function classifyModality(imageBuffer, mimeType, apiKey) {
   }
 }
 
-/**
- * Adapt zero-shot classification labels based on contrast agent metadata.
- *
- * @param {string[]} labels — Standard zero-shot labels
- * @param {object} contrastInfo — Contrast metadata (agent, route, injected)
- * @returns {string[]} — Adapted labels
- */
+
 export function adaptLabelsWithContrast(labels, contrastInfo) {
   if (!contrastInfo || !contrastInfo.injected) {
     return labels;
@@ -179,16 +167,7 @@ export function adaptLabelsWithContrast(labels, contrastInfo) {
   });
 }
 
-/**
- * Detect the medical image modality and view.
- * Prioritizes DICOM metadata if present and specific.
- * Falls back to rapid visual analysis via Gemini Flash with a sample slice.
- *
- * @param {object} dicomMetadata — Parsed DICOM metadata (if available)
- * @param {Buffer} sampleSlice — PNG/image buffer of a slice (for visual identification)
- * @param {string} apiKey — Google Gemini API key
- * @returns {Promise<{modality: string, view: string, category: string, description: string}>}
- */
+
 export async function detectImagingModality(dicomMetadata, sampleSlice, apiKey) {
   let mappedModality = null;
   let view = "other";
@@ -268,7 +247,7 @@ export async function detectImagingModality(dicomMetadata, sampleSlice, apiKey) 
     return { modality: mappedModality, view, category, description };
   }
 
-  // Fallback to visual check via Gemini Flash
+  
   if (!sampleSlice) {
     return { modality: "other", view: "other", category: "other", description: "Modalite inconnue (sans image)" };
   }
@@ -313,9 +292,6 @@ export async function detectImagingModality(dicomMetadata, sampleSlice, apiKey) 
       }
     };
 
-    let response;
-    let selectedModel = "gemini-2.5-flash";
-
     const generate = async (model) => {
       return await ai.models.generateContent({
         model: model,
@@ -335,23 +311,49 @@ export async function detectImagingModality(dicomMetadata, sampleSlice, apiKey) 
       });
     };
 
-    try {
-      response = await retryOnRateLimit(() => generate(selectedModel), 3, 1500);
-    } catch (err) {
-      const errStr = (err.message || "").toLowerCase();
-      const isUnavailable = errStr.includes("503") || errStr.includes("unavailable") || errStr.includes("demand") || errStr.includes("overloaded") || errStr.includes("exhausted");
-      if (isUnavailable) {
-        selectedModel = "gemini-2.0-flash";
-        console.warn(`[Modality Detection] Primary model unavailable. Retrying with fallback: ${selectedModel}...`);
-        response = await retryOnRateLimit(() => generate(selectedModel), 3, 1500);
-      } else {
+    const candidateModels = ["gemini-3.6-flash", "gemini-2.5-flash", "gemini-2.0-flash"];
+    let response;
+    let lastError = null;
+
+    for (const model of candidateModels) {
+      try {
+        response = await retryOnRateLimit(() => generate(model), 2, 1000);
+        lastError = null;
+        break;
+      } catch (err) {
+        lastError = err;
+        const errStr = (err.message || "").toLowerCase();
+        const code = err.code || err.status;
+        const isFallback = 
+          errStr.includes("404") ||
+          errStr.includes("not found") ||
+          errStr.includes("no longer available") ||
+          errStr.includes("not supported") ||
+          errStr.includes("unsupported") ||
+          errStr.includes("is not available") ||
+          errStr.includes("503") ||
+          errStr.includes("unavailable") ||
+          errStr.includes("demand") ||
+          errStr.includes("overloaded") ||
+          errStr.includes("exhausted") ||
+          code === 404 ||
+          code === 503;
+
+        if (isFallback) {
+          console.warn(`[Modality Detection] Model ${model} failed (${err.message.substring(0, 60)}...). Trying fallback...`);
+          continue;
+        }
         throw err;
       }
     }
 
+    if (lastError && !response) {
+      throw lastError;
+    }
+
     let text = response.text || response.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
     
-    // Clean potential markdown formatting
+    
     text = text.trim();
     if (text.startsWith("```")) {
       const match = text.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
@@ -386,16 +388,7 @@ export async function detectImagingModality(dicomMetadata, sampleSlice, apiKey) 
   }
 }
 
-/**
- * Uses Gemini to generate an exhaustive list of 80-100 diagnostic labels / findings
- * for zero-shot image classification by BiomedCLIP.
- *
- * @param {object} modalityInfo — Modality and anatomical region information
- * @param {object} contrastInfo — Contrast metadata (agent, route, injected)
- * @param {object} clinicalContext — Patient clinical context (reasonForExam, etc.)
- * @param {string} apiKey — Google Gemini API key
- * @returns {Promise<string[]>} — Array of expanded labels
- */
+
 export async function generateExhaustiveLabels(modalityInfo, contrastInfo, clinicalContext, apiKey) {
   const modality = modalityInfo?.modality || "general";
   const desc = modalityInfo?.description || "";
@@ -445,9 +438,6 @@ export async function generateExhaustiveLabels(modalityInfo, contrastInfo, clini
       }
     };
 
-    let response;
-    let selectedModel = "gemini-2.5-flash";
-
     const generate = async (model) => {
       return await ai.models.generateContent({
         model: model,
@@ -459,23 +449,49 @@ export async function generateExhaustiveLabels(modalityInfo, contrastInfo, clini
       });
     };
 
-    try {
-      response = await retryOnRateLimit(() => generate(selectedModel), 3, 1500);
-    } catch (err) {
-      const errStr = (err.message || "").toLowerCase();
-      const isUnavailable = errStr.includes("503") || errStr.includes("unavailable") || errStr.includes("demand") || errStr.includes("overloaded") || errStr.includes("exhausted");
-      if (isUnavailable) {
-        selectedModel = "gemini-2.0-flash";
-        console.warn(`[Hyper-Dictionary] Primary model unavailable. Retrying with fallback: ${selectedModel}...`);
-        response = await retryOnRateLimit(() => generate(selectedModel), 3, 1500);
-      } else {
+    const candidateModels = ["gemini-3.6-flash", "gemini-2.5-flash", "gemini-2.0-flash"];
+    let response;
+    let lastError = null;
+
+    for (const model of candidateModels) {
+      try {
+        response = await retryOnRateLimit(() => generate(model), 2, 1000);
+        lastError = null;
+        break;
+      } catch (err) {
+        lastError = err;
+        const errStr = (err.message || "").toLowerCase();
+        const code = err.code || err.status;
+        const isFallback = 
+          errStr.includes("404") ||
+          errStr.includes("not found") ||
+          errStr.includes("no longer available") ||
+          errStr.includes("not supported") ||
+          errStr.includes("unsupported") ||
+          errStr.includes("is not available") ||
+          errStr.includes("503") ||
+          errStr.includes("unavailable") ||
+          errStr.includes("demand") ||
+          errStr.includes("overloaded") ||
+          errStr.includes("exhausted") ||
+          code === 404 ||
+          code === 503;
+
+        if (isFallback) {
+          console.warn(`[Hyper-Dictionary] Model ${model} failed (${err.message.substring(0, 60)}...). Trying fallback...`);
+          continue;
+        }
         throw err;
       }
     }
 
+    if (lastError && !response) {
+      throw lastError;
+    }
+
     let text = response.text || response.candidates?.[0]?.content?.parts?.[0]?.text || "[]";
     
-    // Clean potential markdown formatting
+    
     text = text.trim();
     if (text.startsWith("```")) {
       const match = text.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
@@ -489,7 +505,7 @@ export async function generateExhaustiveLabels(modalityInfo, contrastInfo, clini
       labels = JSON.parse(text);
     } catch (parseErr) {
       console.error(`[Hyper-Dictionary] Failed to parse JSON response: ${parseErr.message}. Response was: "${text}"`);
-      labels = ["normal", "abnormal"];
+      labels = [];
     }
     
     if (Array.isArray(labels) && labels.length > 0) {
@@ -504,7 +520,79 @@ export async function generateExhaustiveLabels(modalityInfo, contrastInfo, clini
     console.error(`[Hyper-Dictionary] Generation failed: ${err.message}`);
   }
 
-  return ["normal", "abnormal"];
+  const MODALITY_FALLBACK_LABELS = {
+    chest_xray: [
+      "normal",
+      "bacterial pneumonia",
+      "viral pneumonia",
+      "COVID-19 pneumonia",
+      "pulmonary consolidation",
+      "ground glass opacities",
+      "pleural effusion",
+      "cardiomegaly",
+      "pneumothorax",
+      "atelectasis",
+      "interstitial lung disease",
+      "lung nodule",
+      "lung mass",
+      "pulmonary edema",
+      "bone fracture"
+    ],
+    dermatology: [
+      "normal skin",
+      "benign melanocytic nevus",
+      "malignant melanoma",
+      "basal cell carcinoma",
+      "squamous cell carcinoma",
+      "seborrheic keratosis",
+      "dermatofibroma",
+      "vascular lesion"
+    ],
+    ophthalmology: [
+      "normal retina",
+      "diabetic retinopathy",
+      "glaucoma",
+      "age-related macular degeneration",
+      "retinal vein occlusion",
+      "cataract"
+    ],
+    brain_mri: [
+      "normal brain",
+      "acute ischemic stroke",
+      "intracranial hemorrhage",
+      "brain tumor",
+      "glioma",
+      "meningioma",
+      "cerebral edema",
+      "multiple sclerosis plaque",
+      "hydrocephalus"
+    ],
+    abdominal_ct: [
+      "normal abdomen",
+      "hepatic lesion",
+      "hepatomegaly",
+      "renal cyst",
+      "renal mass",
+      "splenomegaly",
+      "cholelithiasis",
+      "appendicitis",
+      "bowel obstruction",
+      "ascites",
+      "lymphadenopathy"
+    ],
+    general: [
+      "normal findings",
+      "pathological lesion",
+      "inflammatory process",
+      "tumor or neoplasm",
+      "infectious infiltrate",
+      "hemorrhage",
+      "fracture",
+      "edema"
+    ]
+  };
+
+  return MODALITY_FALLBACK_LABELS[modality] || MODALITY_FALLBACK_LABELS.chest_xray;
 }
 
 

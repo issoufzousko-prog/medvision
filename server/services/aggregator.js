@@ -1,35 +1,25 @@
-/**
- * MedVision — Results Aggregator
- * Combines outputs from multiple vision models and Gemini.
- */
 
-/**
- * Aggregate results from all services into a unified response.
- *
- * @param {object} biomedclipResult — BiomedCLIP classification result
- * @param {object} geminiResult — Gemini interpretation result
- * @param {object} metadata — Additional metadata (image info, etc.)
- * @returns {object} — Unified analysis response
- */
+
+
 export function aggregateResults(biomedclipResult, geminiResult, metadata = {}) {
   const analysis = {
     id: generateId(),
     timestamp: new Date().toISOString(),
     image: metadata,
 
-    // Vision model results
+    
     classification: {
       biomedclip: biomedclipResult,
-      // MedSigLIP will be added here in Phase 2
+      
     },
 
-    // Gemini interpretation
+    
     interpretation: geminiResult,
 
-    // Aggregated metrics
+    
     summary: buildSummary(biomedclipResult),
 
-    // Performance
+    
     performance: {
       total_latency_ms: Math.max(
         biomedclipResult?.latency_ms || 0,
@@ -45,7 +35,7 @@ export function aggregateResults(biomedclipResult, geminiResult, metadata = {}) 
       ].filter(Boolean),
     },
 
-    // Disclaimer
+    
     disclaimer:
       "Ce résultat est généré par des modèles d'IA pour la RECHERCHE uniquement. " +
       "Il ne constitue PAS un avis médical et ne doit PAS être utilisé pour des décisions cliniques.",
@@ -54,9 +44,7 @@ export function aggregateResults(biomedclipResult, geminiResult, metadata = {}) 
   return analysis;
 }
 
-/**
- * Build summary from classification results.
- */
+
 function buildSummary(biomedclipResult) {
   if (!biomedclipResult || biomedclipResult.status === "error" || !biomedclipResult.results) {
     return {
@@ -98,9 +86,7 @@ function buildSummary(biomedclipResult) {
   };
 }
 
-/**
- * Generate a short unique ID for each analysis.
- */
+
 function generateId() {
   return "mv_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 8);
 }

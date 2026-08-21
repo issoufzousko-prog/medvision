@@ -1,28 +1,6 @@
 #!/usr/bin/env node
 
-/**
- * MedVision — Coffre-Fort ECC CLI v3 (vault-cli.js)
- * 
- * Architecture: CASCADE ECC x100 | secp521r1 + AES-256-GCM | HKDF-SHA512
- * 
- * Commandes :
- *   node vault-cli.js encrypt      -> Chiffre les clés API dans vault.enc (100 couches ECC)
- *   node vault-cli.js verify       -> Vérifie que vault.enc est déchiffrable
- *   node vault-cli.js rotate       -> Re-chiffre vault.enc avec de nouvelles clés éphémères
- *   node vault-cli.js migrate      -> Migre un vault v2 (10 couches AES) -> v3 (100 couches ECC)
- *   node vault-cli.js fingerprint  -> Affiche l'empreinte machine (debug)
- *   node vault-cli.js status       -> Affiche l'état du coffre-fort
- * 
- * Usage :
- *   # Première utilisation — chiffrer les clés depuis .env
- *   node vault-cli.js encrypt
- * 
- *   # Vérification rapide
- *   node vault-cli.js verify
- * 
- *   # Migrer depuis v2
- *   node vault-cli.js migrate
- */
+
 
 import fs from "node:fs";
 import os from "node:os";
@@ -64,7 +42,7 @@ try {
 
 const ENV_PATH = path.join(localDirname, ".env");
 
-// ── Helpers ───────────────────────────────────────────────────────────────────
+
 
 function printBanner() {
   console.log("");
@@ -100,10 +78,7 @@ function printHelp() {
   console.log("  node vault-cli.js migrate");
 }
 
-/**
- * Parse a .env file into a key-value object.
- * Ignores comments and blank lines.
- */
+
 function parseEnvFile(filePath) {
   const content = fs.readFileSync(filePath, "utf-8");
   const secrets = {};
@@ -126,9 +101,7 @@ function parseEnvFile(filePath) {
   return secrets;
 }
 
-/**
- * Interactive prompt for secret input.
- */
+
 function askQuestion(rl, question) {
   return new Promise((resolve) => {
     rl.question(question, (answer) => {
@@ -137,21 +110,21 @@ function askQuestion(rl, question) {
   });
 }
 
-// ── Commands ──────────────────────────────────────────────────────────────────
+
 
 async function cmdEncrypt() {
   console.log("[Chiffrement] Chiffrement ECC x100 des clés API...\n");
 
   let secrets = {};
 
-  // Check if .env exists — auto-import
+  
   if (fs.existsSync(ENV_PATH)) {
     console.log(`[Fichier] Fichier .env détecté: ${ENV_PATH}`);
     console.log("   -> Import automatique des clés depuis .env\n");
     
     secrets = parseEnvFile(ENV_PATH);
     
-    // Display found secrets (keys only, not values)
+    
     const secretKeys = Object.keys(secrets);
     if (secretKeys.length === 0) {
       console.log("[Attention] Aucune clé trouvée dans .env");
@@ -165,7 +138,7 @@ async function cmdEncrypt() {
     }
     console.log("");
   } else {
-    // Interactive mode — no .env file
+    
     console.log("[Attention] Pas de fichier .env trouvé — mode saisie interactive\n");
     
     const rl = readline.createInterface({
@@ -196,12 +169,12 @@ async function cmdEncrypt() {
     console.log("");
   }
 
-  // Warn if vault.enc already exists
+  
   if (fs.existsSync(VAULT_PATH)) {
     console.log("[Attention] vault.enc existe déjà — il sera ÉCRASÉ\n");
   }
 
-  // Encrypt with 100 ECC layers
+  
   console.log(`[Chiffrement] Chiffrement CASCADE ECC x${NUM_LAYERS} en cours...`);
   console.log(`   Courbe: ${ECC_CURVE} (NIST P-521, 521 bits)`);
   console.log(`   ${NUM_LAYERS} clés ECDH éphémères + ${NUM_LAYERS} clés statiques machine`);
@@ -222,7 +195,7 @@ async function cmdEncrypt() {
   console.log(`   Durée:      ${result.encryptTime}ms`);
   console.log("");
 
-  // Offer to delete .env
+  
   if (fs.existsSync(ENV_PATH)) {
     console.log("[Suppression] IMPORTANT: Votre fichier .env contient encore les clés en clair.");
     console.log("   Pour une sécurité maximale, supprimez-le maintenant.");
@@ -260,7 +233,7 @@ function cmdVerify() {
     process.exit(1);
   }
 
-  // Get file info
+  
   const stats = fs.statSync(VAULT_PATH);
   const header = Buffer.alloc(6);
   const fd = fs.openSync(VAULT_PATH, "r");
@@ -321,15 +294,15 @@ function cmdRotate() {
   }
 
   try {
-    // 1. Decrypt existing vault (supports v2 and v3)
+    
     console.log("   1/3 Déchiffrement de l'ancien coffre-fort...");
     const secrets = decrypt(VAULT_PATH);
 
-    // 2. Re-encrypt with new ephemeral ECC keys
+    
     console.log(`   2/3 Re-chiffrement avec ${NUM_LAYERS} nouvelles clés ECC éphémères...`);
     const result = encrypt(secrets);
 
-    // 3. Done
+    
     console.log("   3/3 Écriture du nouveau coffre-fort...\n");
     
     console.log("═══════════════════════════════════════════════════════════════════");
@@ -356,7 +329,7 @@ async function cmdMigrate() {
     process.exit(1);
   }
 
-  // Check version
+  
   const header = Buffer.alloc(6);
   const fd = fs.openSync(VAULT_PATH, "r");
   fs.readSync(fd, header, 0, 6, 0);
@@ -370,19 +343,19 @@ async function cmdMigrate() {
   }
 
   try {
-    // 1. Decrypt v2 vault
+    
     console.log("   1/3 Déchiffrement du coffre-fort v2 (10 couches AES)...");
     const secrets = decrypt(VAULT_PATH);
     
     const secretKeys = Object.keys(secrets);
     console.log(`        ${secretKeys.length} secrets récupérés`);
 
-    // 2. Backup old vault
+    
     const backupPath = VAULT_PATH + ".v2.backup";
     fs.copyFileSync(VAULT_PATH, backupPath);
     console.log(`   2/3 Sauvegarde v2 -> ${backupPath}`);
 
-    // 3. Re-encrypt with v3 (100 ECC layers)
+    
     console.log(`   3/3 Re-chiffrement avec ${NUM_LAYERS} couches ECC ${ECC_CURVE}...`);
     const result = encrypt(secrets);
 
@@ -449,7 +422,7 @@ function cmdStatus() {
     console.log(`   Taille:     ${stats.size} octets`);
     console.log(`   Modifié:    ${stats.mtime.toISOString()}`);
     
-    // Read and verify magic header + version + layer count
+    
     const header = Buffer.alloc(6);
     const fd = fs.openSync(VAULT_PATH, "r");
     fs.readSync(fd, header, 0, 6, 0);
@@ -467,7 +440,7 @@ function cmdStatus() {
       console.log(`   Clés ECC:   ${layers} x 521 bits = ${layers * 521} bits`);
       console.log(`   Sécurité:   ~256 bits (NIST P-521)`);
       
-      // Calculate expected size
+      
       const expectedHeaderSize = 4 + 1 + 1 + (layers * (133 + 32 + 12 + 16));
       const ciphertextSize = stats.size - expectedHeaderSize;
       console.log(`   En-tête:    ${expectedHeaderSize} octets (${layers} x 193 bytes/couche)`);
@@ -488,7 +461,7 @@ function cmdStatus() {
   console.log("");
 }
 
-// ── Main ──────────────────────────────────────────────────────────────────────
+
 
 export async function runCli(commandArg) {
   const command = commandArg || process.argv[2];
@@ -523,7 +496,7 @@ export async function runCli(commandArg) {
   }
 }
 
-// Auto-execution check when executed directly via node
+
 const isMain = process.argv[1] && (
   process.argv[1].endsWith("vault-cli.js") || 
   process.argv[1].endsWith("vault-cli")

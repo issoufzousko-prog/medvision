@@ -1,7 +1,4 @@
-/* ═══════════════════════════════════════════════════════════════════════════
-   MedVision — Global Styles
-   Carbon Design System (g100 dark theme) + custom medical design tokens
-   ═══════════════════════════════════════════════════════════════════════════ */
+
 
 @use '@carbon/react/scss/config' with (
   $css--font-face: false
@@ -12,9 +9,9 @@
 );
 @use '@carbon/react' as *;
 
-/* ── Design Tokens ──────────────────────────────────────────────────────── */
+
 :root {
-  /* Medical accent colors */
+  
   --mv-accent-blue: #4589ff;
   --mv-accent-teal: #08bdba;
   --mv-accent-green: #42be65;
@@ -22,28 +19,28 @@
   --mv-accent-orange: #ff832b;
   --mv-accent-purple: #a56eff;
 
-  /* Confidence levels */
+  
   --mv-confidence-high: #42be65;
   --mv-confidence-medium: #ff832b;
   --mv-confidence-low: #fa4d56;
 
-  /* Gradients */
+  
   --mv-gradient-primary: linear-gradient(135deg, #0f62fe 0%, #a56eff 100%);
   --mv-gradient-dark: linear-gradient(180deg, #161616 0%, #262626 100%);
   --mv-gradient-card: linear-gradient(145deg, rgba(57, 57, 57, 0.6) 0%, rgba(38, 38, 38, 0.9) 100%);
 
-  /* Glassmorphism */
+  
   --mv-glass-bg: rgba(38, 38, 38, 0.7);
   --mv-glass-border: rgba(255, 255, 255, 0.08);
   --mv-glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
 
-  /* Animations */
+  
   --mv-transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
   --mv-transition-smooth: 300ms cubic-bezier(0.4, 0, 0.2, 1);
   --mv-transition-slow: 500ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* ── Global Reset & Base ────────────────────────────────────────────────── */
+
 *,
 *::before,
 *::after {
@@ -72,7 +69,7 @@ body {
   flex-direction: column;
 }
 
-/* ── Layout ─────────────────────────────────────────────────────────────── */
+
 .mv-app {
   display: flex;
   flex-direction: column;
@@ -87,7 +84,7 @@ body {
   width: 100%;
 }
 
-/* ── Header Customization ──────────────────────────────────────────────── */
+
 .mv-header {
   border-bottom: 1px solid var(--mv-glass-border);
 
@@ -111,7 +108,7 @@ body {
   }
 }
 
-/* ── Hero / Upload Zone ─────────────────────────────────────────────────── */
+
 .mv-upload-zone {
   border: 2px dashed rgba(255, 255, 255, 0.15);
   border-radius: 12px;
@@ -186,7 +183,7 @@ body {
   color: #a8a8a8;
 }
 
-/* ── Image Viewer ───────────────────────────────────────────────────────── */
+
 .mv-image-viewer {
   position: relative;
   border-radius: 8px;
@@ -229,7 +226,7 @@ body {
   }
 }
 
-/* ── Cards ──────────────────────────────────────────────────────────────── */
+
 .mv-card {
   background: var(--mv-gradient-card);
   border: 1px solid var(--mv-glass-border);
@@ -264,7 +261,7 @@ body {
   gap: 0.5rem;
 }
 
-/* ── Probability Bars ───────────────────────────────────────────────────── */
+
 .mv-prob-bar {
   margin-bottom: 0.75rem;
 
@@ -321,7 +318,7 @@ body {
   }
 }
 
-/* ── Confidence Badge ───────────────────────────────────────────────────── */
+
 .mv-confidence {
   display: inline-flex;
   align-items: center;
@@ -368,7 +365,7 @@ body {
   50% { opacity: 0.5; transform: scale(0.8); }
 }
 
-/* ── Status Indicator ───────────────────────────────────────────────────── */
+
 .mv-status {
   display: flex;
   align-items: center;
@@ -390,7 +387,7 @@ body {
   &--offline { background: var(--mv-confidence-low); }
 }
 
-/* ── Analysis Layout ────────────────────────────────────────────────────── */
+
 .mv-analysis-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -414,7 +411,7 @@ body {
   gap: 1rem;
 }
 
-/* ── Interpretation Panel (Gemini) ─────────────────────────────────────── */
+
 .mv-interpretation {
   font-size: 0.875rem;
   line-height: 1.7;
@@ -463,7 +460,7 @@ body {
   }
 }
 
-/* ── Loading State ──────────────────────────────────────────────────────── */
+
 .mv-loading-overlay {
   position: fixed;
   top: 0;
@@ -502,7 +499,7 @@ body {
   margin-bottom: 1.5rem;
 }
 
-/* ── Pulse animation for scanning effect ───────────────────────────────── */
+
 @keyframes scan-line {
   0% { transform: translateY(-100%); }
   100% { transform: translateY(100%); }
@@ -522,7 +519,7 @@ body {
   animation: slideUp 400ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
 }
 
-/* ── Disclaimer ─────────────────────────────────────────────────────────── */
+
 .mv-disclaimer {
   margin-top: 1.5rem;
   padding: 1rem 1.25rem;
@@ -544,7 +541,7 @@ body {
   margin-top: 1px;
 }
 
-/* ── Preset Selector ────────────────────────────────────────────────────── */
+
 .mv-presets {
   display: flex;
   gap: 0.5rem;
@@ -577,7 +574,7 @@ body {
   }
 }
 
-/* ── Page Header ────────────────────────────────────────────────────────── */
+
 .mv-page-header {
   margin-bottom: 2rem;
 }
@@ -596,7 +593,7 @@ body {
   max-width: 600px;
 }
 
-/* ── Services Status Bar ────────────────────────────────────────────────── */
+
 .mv-services-bar {
   display: flex;
   gap: 1rem;
@@ -604,7 +601,7 @@ body {
   flex-wrap: wrap;
 }
 
-/* ── Responsive ─────────────────────────────────────────────────────────── */
+
 @media (max-width: 768px) {
   .mv-main {
     padding: 1rem;
@@ -619,7 +616,7 @@ body {
   }
 }
 
-/* ── DICOM Placeholders & Metadata Styles ───────────────────────────────── */
+
 .mv-dicom-placeholder {
   display: flex;
   flex-direction: column;
@@ -712,7 +709,7 @@ body {
   word-break: break-all;
 }
 
-/* ── UX Redesign: Grid, Accordion & Maximize Styles ───────────────────────── */
+
 
 .mv-image-grid {
   display: grid;
@@ -876,7 +873,7 @@ body {
   }
 }
 
-/* ── Accessibility & Material Design 3 Micro-interactions ───────────────── */
+
 
 button:focus,
 a:focus,
@@ -916,7 +913,7 @@ input:focus,
   }
 }
 
-/* ── M3 Shape Morphing Loader ───────────────────────────────────────────── */
+
 
 @keyframes shape-morph {
   0% {
@@ -967,7 +964,7 @@ input:focus,
   }
 }
 
-/* ── DWV Layer Container & Canvas Styling ── */
+
 .layerContainer {
   position: relative;
   width: 100%;
@@ -983,7 +980,7 @@ input:focus,
   object-fit: contain !important;
 }
 
-/* ── Timeline & Patient History ────────────────────────────────────────── */
+
 .mv-timeline {
   display: flex;
   flex-direction: column;
@@ -1172,9 +1169,8 @@ input:focus,
   }
 }
 
-/* ── DWV (DICOM Web Viewer) Layer Styles ───────────────────────────────── */
-/* DWV v0.36 creates layerGroup > viewLayer > canvas hierarchy dynamically.
-   These styles ensure the layers fill the container properly. */
+
+
 .layerGroup {
   position: relative;
   width: 100%;
@@ -1187,13 +1183,13 @@ input:focus,
   left: 0;
 }
 
-/* Ensure canvas fills the view layer */
+
 .viewLayer canvas,
 .drawLayer .konvajs-content canvas {
   display: block;
 }
 
-/* DWV orientation markers */
+
 .orientation-label {
   position: absolute;
   color: rgba(255, 255, 255, 0.7);
@@ -1204,7 +1200,7 @@ input:focus,
   z-index: 3;
 }
 
-/* ── Quota Blocker Overlay ────────────────────────────────────────────────── */
+
 .mv-quota-blocker-overlay {
   position: fixed;
   top: 0;

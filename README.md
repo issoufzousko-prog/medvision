@@ -45,4 +45,4 @@ npm run dev
 - **Frontend** : React + Vite + Carbon Design System (IBM)
 - **Backend** : Node.js + Express
 - **Vision** : BiomedCLIP (Microsoft) via HuggingFace Spaces
-- **Interprétation** : Gemini 2.5 Flash (Google)
+- **Interprétation** : Gemini 3.6 Flash (Google AI Studio)
