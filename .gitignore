@@ -34,3 +34,8 @@ server/data/
 server/dist/*
 !server/dist/medvision-server-linux
 !server/dist/medvision-server-win.exe
+
+# Local presentations & notes
+presentation_medvision.txt
+presentation*.txt
+
