@@ -11,7 +11,7 @@ Lien du Répertoire GitHub :
 https://github.com/issoufzousko-prog/medvision
 
 
-2. PROBLÈME RÉSOLU
+2. PROBLÈME RÉSOLU & COLLABORATION MÉDICALE
 
 En radiologie et imagerie médicale, un modèle d'IA de vision par ordinateur
 isolé (computer vision) souffre d'un défaut critique : l'absence de contexte
@@ -26,6 +26,12 @@ zero-shot (comme BiomedCLIP) peuvent être induits en erreur par des artefacts d
 surexposition, des fenêtrages inadaptés ou des dispositifs médicaux (câbles ECG,
 sondes d'intubation).
 
+Pour concevoir ce projet et surmonter cette limite, j'ai collaboré avec un ami
+étudiant en médecine. C'est grâce à son expertise clinique et à nos échanges
+que nous avons pu définir, modéliser et intégrer un véritable module de
+contexte clinique (constantes vitales, syndrome inflammatoire biologique,
+arbre décisionnel diagnostique) au cœur de l'application.
+
 MedVision résout ce problème en créant un pipeline d'analyse médicale hybride et
 contextualisé :
 
@@ -37,8 +43,9 @@ contextualisé :
    l'organe et à la clinique.
 3. Classification Zéro-Shot (BiomedCLIP) : Alignement vision-langage de haute
    précision sur l'ensemble du dictionnaire médical.
-4. Intégration du Contexte Clinique Patient : Saisie des constantes vitales, de
-   la biologie inflammatoire et des antécédents.
+4. Intégration du Contexte Clinique Patient (Co-conçu avec un étudiant en médecine) :
+   Saisie des constantes vitales, de la biologie inflammatoire (CRP, WBC), des
+   antécédents et des paramètres d'injection de contraste.
 5. Rapport d'Expertise & Audit IA par Gemini : Un modèle multimodal agit comme le
    Médecin Chef / Validateur Clinique. Il confronte visuellement l'image,
    vérifie la cohérence des scores de BiomedCLIP, croise les résultats avec la
@@ -69,6 +76,7 @@ CARTOGRAPHIE & ANNOTATION DES ÉLÉMENTS DE L'INTERFACE (Captures FireShot)
       binaire réducteur "normal vs anormal".
 
 [5] CONTEXTE CLINIQUE DU PATIENT (DOSSIER FHIR) — LE CŒUR DÉCISIONNEL
+    (Section modélisée en collaboration avec un étudiant en médecine)
     - Identifiant Patient (ID/IPP) : extrait du tag DICOM (0010,0020) ou saisi.
     - Motif de l'examen / Anamnèse : signes d'appel (ex: toux fébrile, dyspnée).
     - Constantes Vitales : Température corporelle (°C).
@@ -146,6 +154,10 @@ artefacts de prétraitement entre les modalités 2D et 3D.
 Ce projet m'a apporté une compréhension profonde de ce que requiert une
 application d'intelligence artificielle appliquée à la santé :
 
+* La puissance du binôme Ingénieur / Médecin : Collaborer avec un étudiant en
+  médecine m'a appris qu'une IA ne peut pas être pensée en vase clos technique.
+  Le dialogue interdisciplinaire a été déterminant pour savoir quelles variables
+  biologiques (CRP, leucocytes, température) devaient pondérer l'algorithme.
 * L'IA de vision brute ne suffit pas : Un score probabiliste sans contexte
   patient et sans audit clinique est dangereux en médecine. L'architecture
   hybride (Vision Zero-Shot + Modèle de Raisonnement LLM + Contexte FHIR) est la
